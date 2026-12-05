@@ -102,18 +102,19 @@ TEST(context, render_rectangle)
         {FRAGMENT, SIMPLE_FRAGMENT}
     });
 
-    /*auto rect = context.upload_vertex_buffer({
-        .vertexes = {
-            {  0.0f,   0.0f, 0.0f},
-            {150.0f,   0.0f, 0.0f},
-            {150.0f, 150.0f, 0.0f},
-            {  0.0f, 150.0f, 0.0f},
+    auto rect = context.upload_vertex_buffer({
+        .attributes = {
+            {"atr_Vertex", {.values = std::vector<glm::vec3>{
+                {  0.0f,   0.0f, 0.0f},
+                {150.0f,   0.0f, 0.0f},
+                {150.0f, 150.0f, 0.0f},
+                {  0.0f, 150.0f, 0.0f}
+            }}}
         },
-        .faces = {
-            {0, 1, 2},
-            {2, 3, 0}
+        .indexes = {
+            std::vector<glm::uvec3>{{0, 1, 2}, {2, 3, 0}}
         }
-    });*/
+    });
 
     context.set_viewport({
         .size = window.get_resolution()
@@ -136,7 +137,7 @@ TEST(context, render_rectangle)
     });
 
     context.draw({
-        //.mesh     = rect,
+        .mesh     = rect,
         .uniforms = {
             {"uni_ModelMatrix", glm::mat4(1.0f)},
             {"uni_Color",       glm::vec4(1.0f, 0.0f, 1.0f, 1.0f)}
@@ -205,32 +206,29 @@ TEST(context, render_texture)
         {FRAGMENT, TEXTURE_FRAGMENT}
     });
 
-    /*auto rect = context.upload_vertex_buffer({
-        .vertexes = {
-            {  0.0f,   0.0f, 0.0f},
-            {250.0f,   0.0f, 0.0f},
-            {250.0f, 250.0f, 0.0f},
-            {  0.0f, 250.0f, 0.0f},
+    auto rect = context.upload_vertex_buffer({
+        .attributes = {
+            {"atr_Vertex", {.values = std::vector<glm::vec3>{
+                {  0.0f,   0.0f, 0.0f},
+                {250.0f,   0.0f, 0.0f},
+                {250.0f, 250.0f, 0.0f},
+                {  0.0f, 250.0f, 0.0f}
+            }}},
+            {"atr_TexCoord", {.values = std::vector<glm::vec2>{
+                {0.0f, 1.0f},
+                {1.0f, 1.0f},
+                {1.0f, 0.0f},
+                {0.0f, 0.0f}
+            }}}
         },
-        .texcoords = {
-            {0.0f, 1.0f},
-            {1.0f, 1.0f},
-            {1.0f, 0.0f},
-            {0.0f, 0.0f}
-        },
-        .faces = {
-            {0, 1, 2},
-            {2, 3, 0}
+        .indexes = {
+            std::vector<glm::uvec3>{{0, 1, 2}, {2, 3, 0}}
         }
-    });*/
+    });
 
-    /*auto texture = std::make_shared<glow::Texture>(glow::Texture::Specs{
-        .label  = "AngryCat",
-        .size   = image.get_size(),
-        .filter = glow::Texture::Filter::NEAREST,
-        .clamp  = glow::Texture::Clamp::CLAMP,
-        .pixels = image.get_data()
-    });*/
+    auto texture = std::make_shared<glow::Texture>("AngryCat");
+    texture->upload_2d(image.get_size(), glow::ColorMode::RGBA, glow::DataType::UINT8,
+                       image.get_data(), glow::FilterMode::NEAREST, glow::WrapMode::CLAMP);
 
     context.set_viewport({
         .size = window.get_resolution()
@@ -253,14 +251,14 @@ TEST(context, render_texture)
     });
 
     context.draw({
-        //.mesh     = rect,
+        .mesh     = rect,
         .uniforms = {
             {"uni_ModelMatrix", glm::mat4(1.0f)},
             {"uni_Color",       glm::vec4(1.0f, 0.0f, 1.0f, 1.0f)},
-            {"uni_Texture",     TEXTURE}
+            {"uni_Texture",     static_cast<GLint>(TEXTURE)}
         },
         .textures = {
-         //   {TEXTURE, texture}
+            {TEXTURE, texture}
         }
     });
 

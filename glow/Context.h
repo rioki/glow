@@ -77,18 +77,18 @@ namespace glow
 
         struct Pass
         {
-            std::string                         id                = "Unnamed Pass";
+            std::string                          id                = "Unnamed Pass";
             //std::shared_ptr<FrameBuffer>        target;           // May be null, then render to device buffer.
-            std::shared_ptr<Shader>             shader;
-            std::map<std::string, UniformValue> uniforms;
-            BlendMode                           blend_mode        = BlendMode::ALPHA;
-            DepthTestMode                       depth_test_mode   = DepthTestMode::FULL;
+            std::shared_ptr<Shader>              shader;
+            std::map<std::string, Shader::Value> uniforms;
+            BlendMode                            blend_mode        = BlendMode::ALPHA;
+            DepthTestMode                        depth_test_mode   = DepthTestMode::FULL;
         };
 
         struct DrawCall
         {
             std::shared_ptr<VertexBuffer>                    mesh;
-            std::map<std::string, UniformValue>              uniforms;
+            std::map<std::string, Shader::Value>             uniforms;
             std::map<unsigned int, std::shared_ptr<Texture>> textures;
         };
 
@@ -103,7 +103,7 @@ namespace glow
 
         std::shared_ptr<Shader> compile(Shader::Code code);
 
-        //std::shared_ptr<VertexBuffer> upload_vertex_buffer(VertexBuffer::Data data);
+        std::shared_ptr<VertexBuffer> upload_vertex_buffer(const VertexBuffer::Data& data);
 
         void start_pass(const Pass& pass);
         void draw(const DrawCall& draw_call);

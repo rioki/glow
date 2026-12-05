@@ -62,8 +62,12 @@ namespace glow
         {
             if (auto vertex_buffer = wvertex_buffer.lock())
             {
-                //vertex_buffer->release();
+                vertex_buffer->release();
             }
+        }
+        if (trace_func)
+        {
+            glDebugMessageCallback(nullptr, nullptr);
         }
     }
 
@@ -104,12 +108,12 @@ namespace glow
         return shader;
     }
 
-    /*std::shared_ptr<VertexBuffer> Context::upload_vertex_buffer(VertexBuffer::Data data)
+    std::shared_ptr<VertexBuffer> Context::upload_vertex_buffer(const VertexBuffer::Data& data)
     {
-        auto vertex_buffer = std::make_shared<VertexBuffer>(std::move(data));
+        auto vertex_buffer = std::make_shared<VertexBuffer>(data);
         vertex_buffers.push_back(vertex_buffer);
         return vertex_buffer;
-    }*/
+    }
 
     void set_blend_mode(Context::BlendMode mode)
     {
@@ -178,6 +182,7 @@ namespace glow
             glViewport(current_viewport.position.x, current_viewport.position.y, current_viewport.size.x, current_viewport.size.y);
         }
 
+        current_mesh = nullptr;
         current_shader = pass.shader;
         current_shader->bind();
 
@@ -212,6 +217,7 @@ namespace glow
 
     void Context::end_pass()
     {
+        current_mesh = nullptr;
         current_shader = nullptr;
         //current_target = nullptr;
 

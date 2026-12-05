@@ -32,19 +32,6 @@
 
 namespace glow
 {
-    //! Values accepted by Shader::set_uniform.
-    using UniformValue = std::variant<bool, GLint, GLuint, float, double,
-                                      glm::ivec2, glm::uvec2, glm::vec2,
-                                      glm::ivec3, glm::uvec3, glm::vec3,
-                                      glm::ivec4, glm::uvec4, glm::vec4,
-                                      glm::mat2,  glm::mat3,  glm::mat4,
-                                      glm::mat2x3, glm::mat2x4, glm::mat3x2,
-                                      glm::mat3x4, glm::mat4x2, glm::mat4x3,
-                                      glm::dvec2, glm::dvec3, glm::dvec4,
-                                      glm::dmat2, glm::dmat3, glm::dmat4,
-                                      glm::dmat2x3, glm::dmat2x4, glm::dmat3x2,
-                                      glm::dmat3x4, glm::dmat4x2, glm::dmat4x3>;
-
     //! Owning, move-only wrapper for a linked OpenGL shader program.
     //!
     //! Compiles GLSL source for each supplied stage and links the stages into
@@ -56,6 +43,20 @@ namespace glow
     class GLOW_API Shader
     {
     public:
+        //! Values accepted by Shader::set_uniform.
+        using Value = std::variant<bool, GLint, GLuint, float, double,
+                                   glm::ivec2, glm::uvec2, glm::vec2,
+                                   glm::ivec3, glm::uvec3, glm::vec3,
+                                   glm::ivec4, glm::uvec4, glm::vec4,
+                                   glm::mat2,  glm::mat3,  glm::mat4,
+                                   glm::mat2x3, glm::mat2x4, glm::mat3x2,
+                                   glm::mat3x4, glm::mat4x2, glm::mat4x3,
+                                   glm::dvec2, glm::dvec3, glm::dvec4,
+                                   glm::dmat2, glm::dmat3, glm::dmat4,
+                                   glm::dmat2x3, glm::dmat2x4, glm::dmat3x2,
+                                   glm::dmat3x4, glm::dmat4x2, glm::dmat4x3>;
+
+
         //! GLSL shader stage.
         enum class Type : GLenum
         {
@@ -155,7 +156,7 @@ namespace glow
         //! @param value the uniform value
         //! @note The same binding and type requirements apply as for the
         //!       typed overloads.
-        void set_uniform(const std::string& name, const UniformValue& value);
+        void set_uniform(const std::string& name, const Value& value);
 
         //! Look up and cache a uniform location in this program.
         //!

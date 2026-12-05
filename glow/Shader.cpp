@@ -578,7 +578,7 @@ namespace glow
         }
     }
 
-    void Shader::set_uniform(const std::string& id, const UniformValue& value)
+    void Shader::set_uniform(const std::string& id, const Value& value)
     {
         std::visit([this, &id](const auto& v) { set_uniform(id, v); }, value);
     }

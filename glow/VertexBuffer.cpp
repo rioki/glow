@@ -20,128 +20,326 @@
 // THE SOFTWARE.
 
 #include "VertexBuffer.h"
-#include "util.h"
+
+#include <cassert>
+#include <type_traits>
+#include <utility>
 
 namespace glow
 {
-    VertexBuffer::VertexBuffer() noexcept
+    template <typename T>
+    struct AttributeLayout
     {
-        glGenVertexArrays(1, &vao);
-        GLOW_CHECK_GLERROR();
+        using Scalar = T;
+        static constexpr GLint       components    = 1;
+        static constexpr GLuint      columns       = 1;
+        static constexpr std::size_t column_stride = sizeof(T);
+    };
+
+    template <glm::length_t N, typename T, glm::qualifier Q>
+    struct AttributeLayout<glm::vec<N, T, Q>>
+    {
+        using Scalar = T;
+        static constexpr GLint       components    = N;
+        static constexpr GLuint      columns       = 1;
+        static constexpr std::size_t column_stride = sizeof(glm::vec<N, T, Q>);
+    };
+
+    template <glm::length_t C, glm::length_t R, typename T, glm::qualifier Q>
+    struct AttributeLayout<glm::mat<C, R, T, Q>>
+    {
+        using Scalar = T;
+        static constexpr GLint       components    = R;
+        static constexpr GLuint      columns       = C;
+        static constexpr std::size_t column_stride = sizeof(glm::vec<R, T, Q>);
+    };
+
+    template <typename T>
+    constexpr GLenum scalar_type()
+    {
+        if constexpr (std::is_same_v<T, float>)
+        {
+            return GL_FLOAT;
+        }
+        else if constexpr (std::is_same_v<T, double>)
+        {
+            return GL_DOUBLE;
+        }
+        else if constexpr (std::is_same_v<T, std::int8_t>)
+        {
+            return GL_BYTE;
+        }
+        else if constexpr (std::is_same_v<T, std::uint8_t>)
+        {
+            return GL_UNSIGNED_BYTE;
+        }
+        else if constexpr (std::is_same_v<T, std::int16_t>)
+        {
+            return GL_SHORT;
+        }
+        else if constexpr (std::is_same_v<T, std::uint16_t>)
+        {
+            return GL_UNSIGNED_SHORT;
+        }
+        else if constexpr (std::is_same_v<T, std::int32_t>)
+        {
+            return GL_INT;
+        }
+        else if constexpr (std::is_same_v<T, std::uint32_t>)
+        {
+            return GL_UNSIGNED_INT;
+        }
+        else
+        {
+            static_assert(sizeof(T) == 0, "Unsupported vertex scalar type");
+        }
+    }
+
+    GLenum topology(VertexBuffer::FaceType type)
+    {
+        using enum VertexBuffer::FaceType;
+        switch (type)
+        {
+        case POINTS:
+            return GL_POINTS;
+        case LINES:
+            return GL_LINES;
+        case LINE_STRIP:
+            return GL_LINE_STRIP;
+        case LINE_LOOP:
+            return GL_LINE_LOOP;
+        case TRIANGLES:
+            return GL_TRIANGLES;
+        case TRIANGLE_STRIP:
+            return GL_TRIANGLE_STRIP;
+        case TRIANGLE_FAN:
+            return GL_TRIANGLE_FAN;
+        default:
+            std::unreachable();
+        }
+    }
+
+    template <typename T>
+    GLsizeiptr byte_size(const std::vector<T>& values)
+    {
+        return static_cast<GLsizeiptr>(values.size() * sizeof(T));
+    }
+
+    template <typename Visitor>
+    void visit_indexes(const VertexBuffer::IndexData& data, Visitor&& visitor)
+    {
+        std::visit([&](const auto& values) {
+            using T = std::decay_t<decltype(values)>;
+            if constexpr (std::is_same_v<T, VertexBuffer::ExplicitIndexData>)
+            {
+                const auto mode = topology(values.type);
+                std::visit([&](const auto& flat) { visitor(mode, flat); }, values.values);
+            }
+            else if constexpr (std::is_same_v<typename T::value_type, std::uint32_t>)
+            {
+                visitor(GL_POINTS, values);
+            }
+            else
+            {
+                using Element = typename T::value_type;
+                constexpr auto n = Element::length();
+                visitor(n == 2 ? GL_LINES : GL_TRIANGLES, values);
+            }
+        }, data);
+    }
+
+    VertexBuffer::BufferStorage::BufferStorage(GLsizeiptr size, const void* data)
+    {
+        glCreateBuffers(1, &handle);
+        glNamedBufferData(handle, size, data, GL_STATIC_DRAW);
+    }
+
+    VertexBuffer::BufferStorage::~BufferStorage()
+    {
+        release();
+    }
+
+    VertexBuffer::BufferStorage::BufferStorage(BufferStorage&& other) noexcept
+    : handle(std::exchange(other.handle, 0)) {}
+
+    VertexBuffer::BufferStorage& VertexBuffer::BufferStorage::operator = (BufferStorage&& other) noexcept
+    {
+        if (this != &other)
+        {
+            release();
+            handle = std::exchange(other.handle, 0);
+        }
+        return *this;
+    }
+
+    GLuint VertexBuffer::BufferStorage::get_handle() const noexcept
+    {
+        return handle;
+    }
+
+    void VertexBuffer::BufferStorage::release() noexcept
+    {
+        if (handle != 0)
+        {
+            glDeleteBuffers(1, &handle);
+            handle = 0;
+        }
+    }
+
+    VertexBuffer::BufferInfo::BufferInfo(const std::string& name, const AttributeData& data)
+    : attribute(name), conversion(data.conversion)
+    {
+        std::visit([&](const auto& values) {
+            using T       = typename std::decay_t<decltype(values)>::value_type;
+            using Layout  = AttributeLayout<T>;
+            type          = scalar_type<typename Layout::Scalar>();
+            components    = Layout::components;
+            stride        = sizeof(T);
+            columns       = Layout::columns;
+            column_stride = Layout::column_stride;
+            storage       = BufferStorage(byte_size(values), values.data());
+        }, data.values);
+    }
+
+    void VertexBuffer::BufferInfo::bind(GLuint vao, Shader& shader, std::vector<GLuint>& enabled) const
+    {
+        const auto location = shader.get_attribute_location(attribute);
+        if (location < 0)
+        {
+            return;
+        }
+
+        glVertexArrayVertexBuffer(vao, location, storage.get_handle(), 0, stride);
+        for (GLuint column = 0; column < columns; ++column)
+        {
+            const auto address = static_cast<GLuint>(location) + column;
+            const auto offset  = static_cast<GLuint>(column * column_stride);
+            if (type == GL_DOUBLE)
+            {
+                glVertexArrayAttribLFormat(vao, address, components, type, offset);
+            }
+            else if (type == GL_FLOAT)
+            {
+                glVertexArrayAttribFormat(vao, address, components, type, GL_FALSE, offset);
+            }
+            else
+            {
+                switch (conversion)
+                {
+                case Conversion::INTEGER:
+                    glVertexArrayAttribIFormat(vao, address, components, type, offset);
+                    break;
+                case Conversion::FLOAT:
+                    glVertexArrayAttribFormat(vao, address, components, type, GL_FALSE, offset);
+                    break;
+                case Conversion::NORMALIZED:
+                    glVertexArrayAttribFormat(vao, address, components, type, GL_TRUE, offset);
+                    break;
+                default:
+                    std::unreachable();
+                }
+            }
+            glVertexArrayAttribBinding(vao, address, location);
+            glEnableVertexArrayAttrib(vao, address);
+            enabled.push_back(address);
+        }
+    }
+
+    VertexBuffer::IndexInfo::IndexInfo(const IndexData& data)
+    {
+        visit_indexes(data, [&](GLenum mode, const auto& values) {
+            using T      = typename std::decay_t<decltype(values)>::value_type;
+            using Layout = AttributeLayout<T>;
+            topology     = mode;
+            type         = scalar_type<typename Layout::Scalar>();
+            count        = static_cast<GLsizei>(values.size() * Layout::components);
+            storage      = BufferStorage(byte_size(values), values.data());
+        });
+    }
+
+    void VertexBuffer::IndexInfo::draw(GLuint vao) const
+    {
+        glVertexArrayElementBuffer(vao, storage.get_handle());
+        glDrawElements(topology, count, type, nullptr);
+    }
+
+    VertexBuffer::VertexBuffer(const Data& data)
+    : VertexBuffer()
+    {
+        buffers.reserve(data.attributes.size());
+        indexes.reserve(data.indexes.size());
+        glCreateVertexArrays(1, &vao);
+
+        std::size_t location_count = 0;
+        for (const auto& [name, attribute] : data.attributes)
+        {
+            location_count += buffers.emplace_back(name, attribute).columns;
+        }
+        enabled_attributes.reserve(location_count);
+        for (const auto& index : data.indexes)
+        {
+            indexes.emplace_back(index);
+        }
     }
 
     VertexBuffer::~VertexBuffer()
     {
-        for (auto& info: buffers)
-        {
-            if (info.glid != 0)
-            {
-                glDeleteBuffers(1, &info.glid);
-                info.glid = 0;
-            }
-        }
-
-        for (auto& info: indexes)
-        {
-            if (info.glid != 0)
-            {
-                glDeleteBuffers(1, &info.glid);
-                info.glid = 0;
-            }
-        }
-
-        glDeleteVertexArrays(1, &vao);
-        vao = 0;
-
-        GLOW_CHECK_GLERROR();
+        release();
     }
 
-    void VertexBuffer::bind(Shader& shader) noexcept
+    VertexBuffer::VertexBuffer(VertexBuffer&& other) noexcept
+    : vao(std::exchange(other.vao, 0)),
+      buffers(std::exchange(other.buffers, {})),
+      indexes(std::exchange(other.indexes, {})),
+      enabled_attributes(std::exchange(other.enabled_attributes, {}))
+    {}
+
+    VertexBuffer& VertexBuffer::operator = (VertexBuffer&& other) noexcept
     {
+        if (this != &other)
+        {
+            release();
+            vao                = std::exchange(other.vao, 0);
+            buffers            = std::exchange(other.buffers, {});
+            indexes            = std::exchange(other.indexes, {});
+            enabled_attributes = std::exchange(other.enabled_attributes, {});
+        }
+        return *this;
+    }
+
+    void VertexBuffer::bind(Shader& shader)
+    {
+        assert(vao != 0);
         glBindVertexArray(vao);
-
-        for (auto& info: buffers)
+        for (auto location : enabled_attributes)
         {
-            info.adr = shader.get_attribute_location(info.attribute);
-            if (info.adr != -1)
-            {
-                glBindBuffer(GL_ARRAY_BUFFER, info.glid);
-                glVertexAttribPointer(info.adr, info.stride, GL_FLOAT, GL_FALSE, 0, 0);
-                glEnableVertexAttribArray(info.adr);
-                GLOW_CHECK_GLERROR();
-            }
+            glDisableVertexArrayAttrib(vao, location);
         }
+        enabled_attributes.clear();
 
-        GLOW_CHECK_GLERROR();
-    }
-
-    void VertexBuffer::unbind() noexcept
-    {
-        glBindVertexArray(0);
-        GLOW_CHECK_GLERROR();
-    }
-
-    void VertexBuffer::upload_values(const std::string& attribute, unsigned int stride, unsigned int count, const float* data) noexcept
-    {
-        unsigned int glid;
-        glGenBuffers(1, &glid);
-        glBindBuffer(GL_ARRAY_BUFFER, glid);
-        glBufferData(GL_ARRAY_BUFFER, count * stride * sizeof(float), data, GL_STATIC_DRAW);
-        glBindBuffer(GL_ARRAY_BUFFER, 0);
-
-        buffers.push_back({attribute, stride, count, glid, 0});
-
-        GLOW_CHECK_GLERROR();
-    }
-
-    void VertexBuffer::upload_indexes(FacesType type, unsigned int count, const unsigned int* data) noexcept
-    {
-        auto glid = 0u;
-        glGenBuffers(1, &glid);
-        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, glid);
-        glBufferData(GL_ELEMENT_ARRAY_BUFFER, count * sizeof(unsigned int), data, GL_STATIC_DRAW);
-        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
-
-        indexes.push_back({type, count, glid});
-
-        GLOW_CHECK_GLERROR();
-    }
-
-    constexpr GLenum get_gl_facetype(FacesType type)
-    {
-        switch (type)
+        for (const auto& info : buffers)
         {
-        case FacesType::POINTS:
-            return GL_POINTS;
-        case FacesType::LINES:
-            return GL_LINES;
-        case FacesType::LINE_STRIP:
-            return GL_LINE_STRIP;
-        case FacesType::LINE_LOOP:
-            return GL_LINE_LOOP;
-        case FacesType::TRIANGLES:
-            return GL_TRIANGLES;
-        case FacesType::TRIANGLE_STRIP:
-            return GL_TRIANGLE_STRIP;
-        case FacesType::TRIANGLE_FAN:
-            return GL_TRIANGLE_FAN;
-        default:
-            GLOW_FAIL("Unknown FaceType");
-            return GL_TRIANGLES;
+            info.bind(vao, shader, enabled_attributes);
         }
     }
 
-    void VertexBuffer::draw(unsigned int set) noexcept
+    void VertexBuffer::draw(unsigned int set)
     {
-        GLOW_ASSERT(set < indexes.size());
+        assert(vao != 0);
+        assert(set < indexes.size());
+        glBindVertexArray(vao);
+        indexes[set].draw(vao);
+    }
 
-        auto iinfo    = indexes[set];
-        auto gl_shape = get_gl_facetype(iinfo.type);
-
-        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, iinfo.glid);
-        glDrawElements(gl_shape, iinfo.count, GL_UNSIGNED_INT, 0);
-        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
-
-        GLOW_CHECK_GLERROR();
+    void VertexBuffer::release()
+    {
+        if (vao != 0)
+        {
+            glDeleteVertexArrays(1, &vao);
+            vao = 0;
+            buffers.clear();
+            indexes.clear();
+            enabled_attributes.clear();
+        }
     }
 }
