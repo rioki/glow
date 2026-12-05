@@ -21,14 +21,13 @@
 
 #include "Shader.h"
 
+#include <cassert>
 #include <stdexcept>
 #include <utility>
 
 #include <glm/gtc/type_ptr.hpp>
 
 #include "tinyformat.h"
-
-using namespace std::string_view_literals;
 
 namespace glow
 {
@@ -241,12 +240,30 @@ namespace glow
         release();
     }
 
+    Shader::Shader(Shader&& other) noexcept
+    : handle(std::exchange(other.handle, 0u)),
+      uniform_locations(std::move(other.uniform_locations)),
+      attribute_locations(std::move(other.attribute_locations)) {}
+
+    Shader& Shader::operator = (Shader&& other) noexcept
+    {
+        if (this != &other)
+        {
+            release();
+            handle              = std::exchange(other.handle, 0u);
+            uniform_locations   = std::move(other.uniform_locations);
+            attribute_locations = std::move(other.attribute_locations);
+        }
+        return *this;
+    }
+
     void Shader::bind() noexcept
     {
+        assert(handle != 0u);
         glUseProgram(handle);
     }
 
-    void Shader::set_uniform(const std::string_view  id, const bool value)
+    void Shader::set_uniform(const std::string& id, const bool value)
     {
         auto loc = get_uniform_location(id);
         if (loc != -1)
@@ -255,7 +272,7 @@ namespace glow
         }
     }
 
-    void Shader::set_uniform(const std::string_view  id, const GLint value)
+    void Shader::set_uniform(const std::string& id, const GLint value)
     {
         auto loc = get_uniform_location(id);
         if (loc != -1)
@@ -264,7 +281,7 @@ namespace glow
         }
     }
 
-    void Shader::set_uniform(const std::string_view  id, const GLuint value)
+    void Shader::set_uniform(const std::string& id, const GLuint value)
     {
         auto loc = get_uniform_location(id);
         if (loc != -1)
@@ -273,7 +290,7 @@ namespace glow
         }
     }
 
-    void Shader::set_uniform(const std::string_view  id, const float value)
+    void Shader::set_uniform(const std::string& id, const float value)
     {
         auto loc = get_uniform_location(id);
         if (loc != -1)
@@ -282,61 +299,16 @@ namespace glow
         }
     }
 
-    void Shader::set_uniform(const std::string_view  id, const glm::vec2& value)
+    void Shader::set_uniform(const std::string& id, const double value)
     {
         auto loc = get_uniform_location(id);
         if (loc != -1)
         {
-            glUniform2f(loc, value.x, value.y);
+            glUniform1d(loc, value);
         }
     }
 
-    void Shader::set_uniform(const std::string_view  id, const glm::vec3& value)
-    {
-        auto loc = get_uniform_location(id);
-        if (loc != -1)
-        {
-            glUniform3f(loc, value.x, value.y, value.z);
-        }
-    }
-
-    void Shader::set_uniform(const std::string_view  id, const glm::vec4& value)
-    {
-        auto loc = get_uniform_location(id);
-        if (loc != -1)
-        {
-            glUniform4f(loc, value.x, value.y, value.z, value.w);
-        }
-    }
-
-    void Shader::set_uniform(const std::string_view  id, const glm::uvec2& value)
-    {
-        auto loc = get_uniform_location(id);
-        if (loc != -1)
-        {
-            glUniform2ui(loc, value.x, value.y);
-        }
-    }
-
-    void Shader::set_uniform(const std::string_view  id, const glm::uvec3& value)
-    {
-        auto loc = get_uniform_location(id);
-        if (loc != -1)
-        {
-            glUniform3ui(loc, value.x, value.y, value.z);
-        }
-    }
-
-    void Shader::set_uniform(const std::string_view  id, const glm::uvec4& value)
-    {
-        auto loc = get_uniform_location(id);
-        if (loc != -1)
-        {
-            glUniform4ui(loc, value.x, value.y, value.z, value.w);
-        }
-    }
-
-    void Shader::set_uniform(const std::string_view  id, const glm::ivec2& value)
+    void Shader::set_uniform(const std::string& id, const glm::ivec2& value)
     {
         auto loc = get_uniform_location(id);
         if (loc != -1)
@@ -345,7 +317,7 @@ namespace glow
         }
     }
 
-    void Shader::set_uniform(const std::string_view  id, const glm::ivec3& value)
+    void Shader::set_uniform(const std::string& id, const glm::ivec3& value)
     {
         auto loc = get_uniform_location(id);
         if (loc != -1)
@@ -354,7 +326,7 @@ namespace glow
         }
     }
 
-    void Shader::set_uniform(const std::string_view  id, const glm::ivec4& value)
+    void Shader::set_uniform(const std::string& id, const glm::ivec4& value)
     {
         auto loc = get_uniform_location(id);
         if (loc != -1)
@@ -363,7 +335,88 @@ namespace glow
         }
     }
 
-    void Shader::set_uniform(const std::string_view  id, const glm::mat2& value)
+    void Shader::set_uniform(const std::string& id, const glm::uvec2& value)
+    {
+        auto loc = get_uniform_location(id);
+        if (loc != -1)
+        {
+            glUniform2ui(loc, value.x, value.y);
+        }
+    }
+
+    void Shader::set_uniform(const std::string& id, const glm::uvec3& value)
+    {
+        auto loc = get_uniform_location(id);
+        if (loc != -1)
+        {
+            glUniform3ui(loc, value.x, value.y, value.z);
+        }
+    }
+
+    void Shader::set_uniform(const std::string& id, const glm::uvec4& value)
+    {
+        auto loc = get_uniform_location(id);
+        if (loc != -1)
+        {
+            glUniform4ui(loc, value.x, value.y, value.z, value.w);
+        }
+    }
+
+    void Shader::set_uniform(const std::string& id, const glm::vec2& value)
+    {
+        auto loc = get_uniform_location(id);
+        if (loc != -1)
+        {
+            glUniform2f(loc, value.x, value.y);
+        }
+    }
+
+    void Shader::set_uniform(const std::string& id, const glm::vec3& value)
+    {
+        auto loc = get_uniform_location(id);
+        if (loc != -1)
+        {
+            glUniform3f(loc, value.x, value.y, value.z);
+        }
+    }
+
+    void Shader::set_uniform(const std::string& id, const glm::vec4& value)
+    {
+        auto loc = get_uniform_location(id);
+        if (loc != -1)
+        {
+            glUniform4f(loc, value.x, value.y, value.z, value.w);
+        }
+    }
+
+    void Shader::set_uniform(const std::string& id, const glm::dvec2& value)
+    {
+        auto loc = get_uniform_location(id);
+        if (loc != -1)
+        {
+            glUniform2d(loc, value.x, value.y);
+        }
+    }
+
+    void Shader::set_uniform(const std::string& id, const glm::dvec3& value)
+    {
+        auto loc = get_uniform_location(id);
+        if (loc != -1)
+        {
+            glUniform3d(loc, value.x, value.y, value.z);
+        }
+    }
+
+    void Shader::set_uniform(const std::string& id, const glm::dvec4& value)
+    {
+        auto loc = get_uniform_location(id);
+        if (loc != -1)
+        {
+            glUniform4d(loc, value.x, value.y, value.z, value.w);
+        }
+    }
+
+    void Shader::set_uniform(const std::string& id, const glm::mat2& value)
     {
         auto loc = get_uniform_location(id);
         if (loc != -1)
@@ -372,7 +425,7 @@ namespace glow
         }
     }
 
-    void Shader::set_uniform(const std::string_view  id, const glm::mat3& value)
+    void Shader::set_uniform(const std::string& id, const glm::mat3& value)
     {
         auto loc = get_uniform_location(id);
         if (loc != -1)
@@ -381,7 +434,7 @@ namespace glow
         }
     }
 
-    void Shader::set_uniform(const std::string_view  id, const glm::mat4& value)
+    void Shader::set_uniform(const std::string& id, const glm::mat4& value)
     {
         auto loc = get_uniform_location(id);
         if (loc != -1)
@@ -390,39 +443,183 @@ namespace glow
         }
     }
 
-    void Shader::set_uniform(const std::string_view  id, const UniformValue& value)
+    void Shader::set_uniform(const std::string& id, const glm::mat2x3& value)
     {
-        std::visit([this, id](const auto& v) { set_uniform(id, v); }, value);
+        auto loc = get_uniform_location(id);
+        if (loc != -1)
+        {
+            glUniformMatrix2x3fv(loc, 1u, GL_FALSE, glm::value_ptr(value));
+        }
     }
 
-    int Shader::get_uniform_location(const std::string_view id)
+    void Shader::set_uniform(const std::string& id, const glm::mat2x4& value)
     {
+        auto loc = get_uniform_location(id);
+        if (loc != -1)
+        {
+            glUniformMatrix2x4fv(loc, 1u, GL_FALSE, glm::value_ptr(value));
+        }
+    }
+
+    void Shader::set_uniform(const std::string& id, const glm::mat3x2& value)
+    {
+        auto loc = get_uniform_location(id);
+        if (loc != -1)
+        {
+            glUniformMatrix3x2fv(loc, 1u, GL_FALSE, glm::value_ptr(value));
+        }
+    }
+
+    void Shader::set_uniform(const std::string& id, const glm::mat3x4& value)
+    {
+        auto loc = get_uniform_location(id);
+        if (loc != -1)
+        {
+            glUniformMatrix3x4fv(loc, 1u, GL_FALSE, glm::value_ptr(value));
+        }
+    }
+
+    void Shader::set_uniform(const std::string& id, const glm::mat4x2& value)
+    {
+        auto loc = get_uniform_location(id);
+        if (loc != -1)
+        {
+            glUniformMatrix4x2fv(loc, 1u, GL_FALSE, glm::value_ptr(value));
+        }
+    }
+
+    void Shader::set_uniform(const std::string& id, const glm::mat4x3& value)
+    {
+        auto loc = get_uniform_location(id);
+        if (loc != -1)
+        {
+            glUniformMatrix4x3fv(loc, 1u, GL_FALSE, glm::value_ptr(value));
+        }
+    }
+
+    void Shader::set_uniform(const std::string& id, const glm::dmat2& value)
+    {
+        auto loc = get_uniform_location(id);
+        if (loc != -1)
+        {
+            glUniformMatrix2dv(loc, 1u, GL_FALSE, glm::value_ptr(value));
+        }
+    }
+
+    void Shader::set_uniform(const std::string& id, const glm::dmat3& value)
+    {
+        auto loc = get_uniform_location(id);
+        if (loc != -1)
+        {
+            glUniformMatrix3dv(loc, 1u, GL_FALSE, glm::value_ptr(value));
+        }
+    }
+
+    void Shader::set_uniform(const std::string& id, const glm::dmat4& value)
+    {
+        auto loc = get_uniform_location(id);
+        if (loc != -1)
+        {
+            glUniformMatrix4dv(loc, 1u, GL_FALSE, glm::value_ptr(value));
+        }
+    }
+
+    void Shader::set_uniform(const std::string& id, const glm::dmat2x3& value)
+    {
+        auto loc = get_uniform_location(id);
+        if (loc != -1)
+        {
+            glUniformMatrix2x3dv(loc, 1u, GL_FALSE, glm::value_ptr(value));
+        }
+    }
+
+    void Shader::set_uniform(const std::string& id, const glm::dmat2x4& value)
+    {
+        auto loc = get_uniform_location(id);
+        if (loc != -1)
+        {
+            glUniformMatrix2x4dv(loc, 1u, GL_FALSE, glm::value_ptr(value));
+        }
+    }
+
+    void Shader::set_uniform(const std::string& id, const glm::dmat3x2& value)
+    {
+        auto loc = get_uniform_location(id);
+        if (loc != -1)
+        {
+            glUniformMatrix3x2dv(loc, 1u, GL_FALSE, glm::value_ptr(value));
+        }
+    }
+
+    void Shader::set_uniform(const std::string& id, const glm::dmat3x4& value)
+    {
+        auto loc = get_uniform_location(id);
+        if (loc != -1)
+        {
+            glUniformMatrix3x4dv(loc, 1u, GL_FALSE, glm::value_ptr(value));
+        }
+    }
+
+    void Shader::set_uniform(const std::string& id, const glm::dmat4x2& value)
+    {
+        auto loc = get_uniform_location(id);
+        if (loc != -1)
+        {
+            glUniformMatrix4x2dv(loc, 1u, GL_FALSE, glm::value_ptr(value));
+        }
+    }
+
+    void Shader::set_uniform(const std::string& id, const glm::dmat4x3& value)
+    {
+        auto loc = get_uniform_location(id);
+        if (loc != -1)
+        {
+            glUniformMatrix4x3dv(loc, 1u, GL_FALSE, glm::value_ptr(value));
+        }
+    }
+
+    void Shader::set_uniform(const std::string& id, const UniformValue& value)
+    {
+        std::visit([this, &id](const auto& v) { set_uniform(id, v); }, value);
+    }
+
+    int Shader::get_uniform_location(const std::string& id)
+    {
+        assert(handle != 0u);
         auto it = uniform_locations.find(id);
         if (it != uniform_locations.end())
         {
             return it->second;
         }
 
-        auto location = glGetUniformLocation(handle, id.data());
-        uniform_locations.emplace(std::string(id), location);
+        auto location = glGetUniformLocation(handle, id.c_str());
+        uniform_locations.emplace(id, location);
         return location;
     }
 
-    int Shader::get_attribute_location(const std::string_view id)
+    int Shader::get_attribute_location(const std::string& id)
     {
+        assert(handle != 0u);
         auto it = attribute_locations.find(id);
         if (it != attribute_locations.end())
         {
             return it->second;
         }
 
-        auto location = glGetAttribLocation(handle, id.data());
-        attribute_locations.emplace(std::string(id), location);
+        auto location = glGetAttribLocation(handle, id.c_str());
+        attribute_locations.emplace(id, location);
         return location;
     }
-    void Shader::bind_output(const std::string_view name, uint channel)
-    {
-        glBindFragDataLocation(handle, channel, name.data());
-    }
 
+    void Shader::release()
+    {
+        if (handle != 0u)
+        {
+            glDeleteProgram(handle);
+            handle = 0u;
+
+            uniform_locations.clear();
+            attribute_locations.clear();
+        }
+    }
 }

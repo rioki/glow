@@ -23,7 +23,6 @@
 #include "config.h"
 
 #include <string>
-#include <string_view>
 #include <variant>
 #include <map>
 
@@ -33,17 +32,31 @@
 
 namespace glow
 {
-	//! All accepted uniform variable types.
-    using UniformValue = std::variant<bool, GLint, GLuint, float,
+    //! Values accepted by Shader::set_uniform.
+    using UniformValue = std::variant<bool, GLint, GLuint, float, double,
                                       glm::ivec2, glm::uvec2, glm::vec2,
                                       glm::ivec3, glm::uvec3, glm::vec3,
                                       glm::ivec4, glm::uvec4, glm::vec4,
-                                      glm::mat2,  glm::mat3,  glm::mat4>;
+                                      glm::mat2,  glm::mat3,  glm::mat4,
+                                      glm::mat2x3, glm::mat2x4, glm::mat3x2,
+                                      glm::mat3x4, glm::mat4x2, glm::mat4x3,
+                                      glm::dvec2, glm::dvec3, glm::dvec4,
+                                      glm::dmat2, glm::dmat3, glm::dmat4,
+                                      glm::dmat2x3, glm::dmat2x4, glm::dmat3x2,
+                                      glm::dmat3x4, glm::dmat4x2, glm::dmat4x3>;
 
-    //! GLSL Shader
+    //! Owning, move-only wrapper for a linked OpenGL shader program.
+    //!
+    //! Compiles GLSL source for each supplied stage and links the stages into
+    //! one program. Uniform and vertex attribute locations are cached.
+    //!
+    //! OpenGL functions must be loaded and a compatible OpenGL context must be
+    //! current when creating, using, or releasing a program, including destruction
+    //! and move assignment that releases an existing program.
     class GLOW_API Shader
     {
     public:
+        //! GLSL shader stage.
         enum class Type : GLenum
         {
             COMPUTE         = GL_COMPUTE_SHADER,
@@ -54,58 +67,122 @@ namespace glow
             FRAGMENT        = GL_FRAGMENT_SHADER
         };
 
+        //! GLSL source indexed by stage, with at most one source per stage.
         using Code = std::map<Type, std::string>;
 
-        //! Create shader from code and compile it
+        //! Create an empty wrapper without allocating an OpenGL program.
+        Shader() = default;
+
+        //! Compile and link a shader program.
+        //!
+        //! @param code GLSL source for the stages to compile and link
+        //! @throws std::runtime_error if compilation or linking fails
+        //!
+        //! Compiler and linker logs are written to standard output.
         Shader(const Code& code);
 
+        //! Release the owned program, if any.
         ~Shader();
 
-        //! Bind the shader.
+        //! Transfer ownership of the program and its cached locations.
+        //!
+        //! @param other wrapper to move from; left without a program
+        Shader(Shader&& other) noexcept;
+
+        //! Release the current program and take ownership from another wrapper.
+        //!
+        //! @param other wrapper to move from; left without a program unless
+        //!              assigning to itself
+        //! @return this wrapper
+        Shader& operator = (Shader&& other) noexcept;
+
+        //! Make this program current for rendering and uniform updates.
         void bind() noexcept;
 
-        void set_uniform(const std::string_view  id, const bool value);
-        void set_uniform(const std::string_view  id, const GLint value);
-        void set_uniform(const std::string_view  id, const GLuint value);
-        void set_uniform(const std::string_view  id, const float value);
-        void set_uniform(const std::string_view  id, const glm::vec2& value);
-        void set_uniform(const std::string_view  id, const glm::vec3& value);
-        void set_uniform(const std::string_view  id, const glm::vec4& value);
-        void set_uniform(const std::string_view  id, const glm::uvec2& value);
-        void set_uniform(const std::string_view  id, const glm::uvec3& value);
-        void set_uniform(const std::string_view  id, const glm::uvec4& value);
-        void set_uniform(const std::string_view  id, const glm::ivec2& value);
-        void set_uniform(const std::string_view  id, const glm::ivec3& value);
-        void set_uniform(const std::string_view  id, const glm::ivec4& value);
-        void set_uniform(const std::string_view  id, const glm::mat2& value);
-        void set_uniform(const std::string_view  id, const glm::mat3& value);
-        void set_uniform(const std::string_view  id, const glm::mat4& value);
+        //! Set a uniform in the currently bound program.
+        //!
+        //! @param id the uniform variable name
+        //! @param value the uniform value; its type must match the GLSL uniform
+        //!
+        //! This wrapper must own a linked program and bind() must have been
+        //! called on it before setting uniforms. These functions do not bind
+        //! the program automatically. Missing or inactive uniforms are ignored.
+        //!
+        //! @{
+        void set_uniform(const std::string& id, const bool value);
+        void set_uniform(const std::string& id, const GLint value);
+        void set_uniform(const std::string& id, const GLuint value);
+        void set_uniform(const std::string& id, const float value);
+        void set_uniform(const std::string& id, const double value);
 
-        //! Set uniform variable.
+        void set_uniform(const std::string& id, const glm::ivec2& value);
+        void set_uniform(const std::string& id, const glm::ivec3& value);
+        void set_uniform(const std::string& id, const glm::ivec4& value);
+        void set_uniform(const std::string& id, const glm::uvec2& value);
+        void set_uniform(const std::string& id, const glm::uvec3& value);
+        void set_uniform(const std::string& id, const glm::uvec4& value);
+        void set_uniform(const std::string& id, const glm::vec2& value);
+        void set_uniform(const std::string& id, const glm::vec3& value);
+        void set_uniform(const std::string& id, const glm::vec4& value);
+        void set_uniform(const std::string& id, const glm::dvec2& value);
+        void set_uniform(const std::string& id, const glm::dvec3& value);
+        void set_uniform(const std::string& id, const glm::dvec4& value);
+
+        void set_uniform(const std::string& id, const glm::mat2& value);
+        void set_uniform(const std::string& id, const glm::mat3& value);
+        void set_uniform(const std::string& id, const glm::mat4& value);
+        void set_uniform(const std::string& id, const glm::mat2x3& value);
+        void set_uniform(const std::string& id, const glm::mat2x4& value);
+        void set_uniform(const std::string& id, const glm::mat3x2& value);
+        void set_uniform(const std::string& id, const glm::mat3x4& value);
+        void set_uniform(const std::string& id, const glm::mat4x2& value);
+        void set_uniform(const std::string& id, const glm::mat4x3& value);
+
+        void set_uniform(const std::string& id, const glm::dmat2& value);
+        void set_uniform(const std::string& id, const glm::dmat3& value);
+        void set_uniform(const std::string& id, const glm::dmat4& value);
+        void set_uniform(const std::string& id, const glm::dmat2x3& value);
+        void set_uniform(const std::string& id, const glm::dmat2x4& value);
+        void set_uniform(const std::string& id, const glm::dmat3x2& value);
+        void set_uniform(const std::string& id, const glm::dmat3x4& value);
+        void set_uniform(const std::string& id, const glm::dmat4x2& value);
+        void set_uniform(const std::string& id, const glm::dmat4x3& value);
+        //! @}
+
+        //! Set a uniform by dispatching to the overload for the stored value.
         //!
         //! @param name the uniform variable name
         //! @param value the uniform value
+        //! @note The same binding and type requirements apply as for the
+        //!       typed overloads.
+        void set_uniform(const std::string& name, const UniformValue& value);
+
+        //! Look up and cache a uniform location in this program.
         //!
-        //! @note To bind textures first bind the texture to a given slot
-        //! and then bind the slot as uint to the variable.
-        void set_uniform(const std::string_view name, const UniformValue& value);
+        //! @param id the uniform variable name
+        //! @return the location, or -1 if the uniform is missing or inactive
+        //! @pre This wrapper owns a linked program; it need not be bound.
+        int get_uniform_location(const std::string& id);
 
-        int get_uniform_location(const std::string_view id);
-        int get_attribute_location(const std::string_view id);
-
-        //! Bind output to channel.
+        //! Look up and cache a vertex attribute location in this program.
         //!
-        //! @param name the variable name
-        //! @param channel the chanel index.
-        void bind_output(const std::string_view name, GLuint channel);
+        //! @param id the vertex attribute name
+        //! @return the location, or -1 if the attribute is missing or inactive
+        //! @pre This wrapper owns a linked program; it need not be bound.
+        int get_attribute_location(const std::string& id);
 
+        //! Delete the owned program and clear its cached locations.
+        //!
+        //! Does nothing if this wrapper has no program. OpenGL defers deletion
+        //! of a currently bound program until it is no longer in use; this
+        //! function does not unbind it. The wrapper is left empty.
         void release();
 
     private:
-        GLuint handle = 0;
+        GLuint handle = 0u;
 
-        std::map<std::string, int, std::less<>> uniform_locations;
-        std::map<std::string, int, std::less<>> attribute_locations;
+        std::map<std::string, int> uniform_locations;
+        std::map<std::string, int> attribute_locations;
 
         Shader(const Shader&) = delete;
         const Shader& operator = (const Shader&) = delete;
