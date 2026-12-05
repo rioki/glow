@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Removed
 
 - removes Pipeline and Parameters.
+- remvoes Visual Studio build.
 
 ## [0.2.1] - 2022-10-06
 
