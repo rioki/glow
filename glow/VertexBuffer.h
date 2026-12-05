@@ -20,8 +20,7 @@
 // THE SOFTWARE.
 
 #pragma once
-
-#include "defines.h"
+#include "config.h"
 
 #include <stdexcept>
 #include <string>
@@ -29,6 +28,7 @@
 #include <glm/glm.hpp>
 #include <glm/gtc/type_ptr.hpp>
 
+#include "opengl.h"
 #include "util.h"
 #include "Shader.h"
 
@@ -52,7 +52,7 @@ namespace glow
     };
 
     //! Vertex Buffer
-    class GLOW_EXPORT VertexBuffer
+    class GLOW_API VertexBuffer
     {
     public:
         //! Create and empty vertex buffer.

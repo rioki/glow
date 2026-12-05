@@ -20,9 +20,12 @@
 // THE SOFTWARE.
 
 #pragma once
+#include "config.h"
 
 #include <vector>
 #include <string>
+
+#include "opengl.h"
 
 #if defined(WINAPI_FAMILY) && (WINAPI_FAMILY == WINAPI_FAMILY_APP)
 #define _WIN_UWP_
@@ -34,23 +37,21 @@
 #include <format>
 #endif
 
-#include "defines.h"
-
 namespace glow
 {
     //! Clear all pending OpenGL errors.
-    GLOW_EXPORT void clear_errors() noexcept;
+    GLOW_API void clear_errors() noexcept;
 
 	//! Get the last OpenGL error as string.
     //!
     //!  @return the last OpenGL error as string
-    GLOW_EXPORT const char* gl_error_to_string(unsigned int glerror) noexcept;
+    GLOW_API const char* gl_error_to_string(unsigned int glerror) noexcept;
 
     //! Initialize glow in the current OpenGL context.
     //!
     //! You need to call init in each OpenGL context you intend to use glow
     //! before calling anyhting else.
-    GLOW_EXPORT void init();
+    GLOW_API void init();
 
 #if !defined(NDEBUG) && defined(__cpp_lib_format) && !defined(_WIN_UWP_)
     constexpr std::string basename(const std::string& file) noexcept

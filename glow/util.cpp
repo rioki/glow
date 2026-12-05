@@ -19,7 +19,6 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 // THE SOFTWARE.
 
-#include "pch.h"
 #include "util.h"
 
 #ifdef _WIN32
@@ -65,7 +64,7 @@ namespace glow
 
     void init()
     {
-        static auto is_init  = false;
+        /*static auto is_init  = false;
         if (is_init == false)
         {
             glewExperimental = GL_TRUE;
@@ -77,7 +76,7 @@ namespace glow
 
             clear_errors();
             is_init = true;
-        }
+        }*/
     }
 
 #if !defined(NDEBUG) && defined(__cpp_lib_format) && !defined(_WIN_UWP_)

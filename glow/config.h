@@ -19,4 +19,21 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 // THE SOFTWARE.
 
-#include "pch.h"
+#pragma once
+
+//! GLOW Version Number
+#define GLOW_VERSION "0.3.0"
+
+#if defined(_WIN32)
+    #if defined(GLOW_BUILD)
+        #define GLOW_API __declspec(dllexport)
+    #else
+        #define GLOW_API __declspec(dllimport)
+    #endif
+#else
+    #define GLOW_API __attribute__((visibility("default")))
+#endif
+
+#define NOMINMAX
+
+#define GLM_ENABLE_EXPERIMENTAL

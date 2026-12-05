@@ -1,8 +1,7 @@
 {
-    "name": "rioki-glow",
+    "name": "glow",
     "version": "0.3.0",
     "dependencies": [
-        "glm",
-        "glew"
+        "glm"
     ]
 }

@@ -1,46 +1,45 @@
 cmake_minimum_required(VERSION 4.2)
-project(glow CXX)
+project(glow VERSION 0.3.0 LANGUAGES CXX)
 
-set(PROJECT_VERSION 0.2.1)
-set(PROJECT_VERSION_MAJOR 0)
-set(PROJECT_VERSION_MINOR 2)
-set(PROJECT_VERSION_PATCH 1)
+set(CMAKE_CXX_STANDARD 23)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-set(CMAKE_SHARED_LIBRARY_PREFIX)
-set(CMAKE_STATIC_LIBRARY_PREFIX)
-
-find_package(GLEW REQUIRED)
 find_package(glm CONFIG REQUIRED)
 
-set(HEADERS
-  glow/defines.h
-  glow/FrameBuffer.h
-  glow/fwd.h
-  glow/glow.h
-  glow/pch.h
-  glow/Shader.h
-  glow/Texture.h
-  glow/util.h
-  glow/VertexBuffer.h
-)
-
-set(SOURCES
-  glow/FrameBuffer.cpp
-  glow/pch.cpp
-  glow/Shader.cpp
-  glow/Texture.cpp
-  glow/util.cpp
-  glow/VertexBuffer.cpp
-)
-
 # glow library
-add_library(glow ${SOURCES})
-target_link_libraries(glow PUBLIC GLEW::GLEW)
-target_link_libraries(glow PUBLIC glm::glm)
-set_target_properties(glow PROPERTIES
-    CXX_STANDARD 20
-    PUBLIC_HEADER "${HEADERS}"
+set(GLOW_HEADERS
+    glow/defines.h
+    glow/FrameBuffer.h
+    glow/fwd.h
+    glow/glow.h
+    glow/Shader.h
+    glow/Texture.h
+    glow/util.h
+    glow/VertexBuffer.h
+    glow/glad.h
+    glow/khrplatform.h
+    glow/opengl.h
 )
+
+set(GLOW_SOURCES
+    glow/FrameBuffer.cpp
+    glow/Shader.cpp
+    glow/Texture.cpp
+    glow/util.cpp
+    glow/VertexBuffer.cpp
+    glow/glad.cpp
+)
+
+add_library(glow ${GLOW_SOURCES})
+add_library(glow::glow ALIAS glow)
+target_compile_features(glow PUBLIC cxx_std_23)
+target_include_directories(glow PUBLIC
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}>
+    $<INSTALL_INTERFACE:include>
+)
+target_compile_definitions(glow PRIVATE GLOW_BUILD)
+target_link_libraries(glow PUBLIC glm::glm)
+set_target_properties(glow PROPERTIES PUBLIC_HEADER "${GLOW_HEADERS}")
 
 # install
 install(
@@ -49,7 +48,7 @@ install(
   RUNTIME DESTINATION bin
   LIBRARY DESTINATION lib
   ARCHIVE DESTINATION lib
-  PUBLIC_HEADER DESTINATION include/rioki/glow
+  PUBLIC_HEADER DESTINATION include/glow
 )
 
 include(CMakePackageConfigHelpers)

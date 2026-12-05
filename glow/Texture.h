@@ -20,11 +20,12 @@
 // THE SOFTWARE.
 
 #pragma once
+#include "config.h"
 
 #include <string_view>
 #include <glm/glm.hpp>
 
-#include "defines.h"
+#include "opengl.h"
 
 namespace glow
 {
@@ -91,7 +92,7 @@ namespace glow
     //! Texture
     //!
     //! The textrue class can represent GL_TEXTURE_2D and GL_TEXTURE_CUBE_MAP.
-    class GLOW_EXPORT Texture
+    class GLOW_API Texture
     {
     public:
         //! Create an ampry texture handle.

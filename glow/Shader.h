@@ -20,6 +20,7 @@
 // THE SOFTWARE.
 
 #pragma once
+#include "config.h"
 
 #include <string>
 #include <string_view>
@@ -27,20 +28,20 @@
 #include <map>
 #include <glm/glm.hpp>
 
-#include "defines.h"
+#include "opengl.h"
 #include "Texture.h"
 
 namespace glow
 {
 	//! All accepted uniform variable types.
     using UniformValue = std::variant<bool, int, uint, float,
-                                      ivec2, uvec2, vec2,
-                                      ivec3, uvec3, vec3,
-                                      ivec4, uvec4, vec4,
-                                      mat2,  mat3,  mat4>;
+                                      glm::ivec2, glm::uvec2, glm::vec2,
+                                      glm::ivec3, glm::uvec3, glm::vec3,
+                                      glm::ivec4, glm::uvec4, glm::vec4,
+                                      glm::mat2,  glm::mat3,  glm::mat4>;
 
     //! GLSL Shader
-    class GLOW_EXPORT Shader
+    class GLOW_API Shader
     {
     public:
         Shader() noexcept = default;

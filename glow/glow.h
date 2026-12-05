@@ -20,12 +20,10 @@
 // THE SOFTWARE.
 
 #pragma once
-
-#include "defines.h"
+#include "config.h"
 
 #include "util.h"
 #include "Shader.h"
 #include "VertexBuffer.h"
 #include "Texture.h"
 #include "FrameBuffer.h"
-#include "Pipeline.h"

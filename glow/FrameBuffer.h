@@ -20,8 +20,7 @@
 // THE SOFTWARE.
 
 #pragma once
-
-#include "defines.h"
+#include "config.h"
 
 #include "Texture.h"
 
@@ -30,7 +29,7 @@ namespace glow
     enum class CubeFace;
 
     //! Frame Buffer Wrapper
-    class GLOW_EXPORT FrameBuffer
+    class GLOW_API FrameBuffer
     {
     public:
         //! Create empty frame buffer.

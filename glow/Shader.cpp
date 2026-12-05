@@ -19,8 +19,11 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 // THE SOFTWARE.
 
-#include "pch.h"
 #include "Shader.h"
+
+#include <stdexcept>
+#include <glm/gtc/type_ptr.hpp>
+
 #include "util.h"
 
 using namespace std::string_view_literals;
@@ -155,18 +158,18 @@ namespace glow
             [&] (int v)          { glUniform1i(location, v); },
             [&] (uint v)         { glUniform1i(location, v); },
             [&] (float v)        { glUniform1f(location, v); },
-            [&] (const ivec2& v) { glUniform2i(location, v.x, v.y); },
-            [&] (const uvec2& v) { glUniform2i(location, v.x, v.y); },
-            [&] (const vec2& v)  { glUniform2f(location, v.x, v.y); },
-            [&] (const ivec3& v) { glUniform3i(location, v.x, v.y, v.z); },
-            [&] (const uvec3& v) { glUniform3i(location, v.x, v.y, v.z); },
-            [&] (const vec3& v)  { glUniform3f(location, v.x, v.y, v.z); },
-            [&] (const ivec4& v) { glUniform4i(location, v.x, v.y, v.z, v.w); },
-            [&] (const uvec4& v) { glUniform4i(location, v.x, v.y, v.z, v.w); },
-            [&] (const vec4& v)  { glUniform4f(location, v.x, v.y, v.z, v.w); },
-            [&] (const mat2& v)  { glUniformMatrix2fv(location, 1u, GL_FALSE, glm::value_ptr(v)); },
-            [&] (const mat3& v)  { glUniformMatrix3fv(location, 1u, GL_FALSE, glm::value_ptr(v)); },
-            [&] (const mat4& v)  { glUniformMatrix4fv(location, 1u, GL_FALSE, glm::value_ptr(v)); }
+            [&] (const glm::ivec2& v) { glUniform2i(location, v.x, v.y); },
+            [&] (const glm::uvec2& v) { glUniform2i(location, v.x, v.y); },
+            [&] (const glm::vec2& v)  { glUniform2f(location, v.x, v.y); },
+            [&] (const glm::ivec3& v) { glUniform3i(location, v.x, v.y, v.z); },
+            [&] (const glm::uvec3& v) { glUniform3i(location, v.x, v.y, v.z); },
+            [&] (const glm::vec3& v)  { glUniform3f(location, v.x, v.y, v.z); },
+            [&] (const glm::ivec4& v) { glUniform4i(location, v.x, v.y, v.z, v.w); },
+            [&] (const glm::uvec4& v) { glUniform4i(location, v.x, v.y, v.z, v.w); },
+            [&] (const glm::vec4& v)  { glUniform4f(location, v.x, v.y, v.z, v.w); },
+            [&] (const glm::mat2& v)  { glUniformMatrix2fv(location, 1u, GL_FALSE, glm::value_ptr(v)); },
+            [&] (const glm::mat3& v)  { glUniformMatrix3fv(location, 1u, GL_FALSE, glm::value_ptr(v)); },
+            [&] (const glm::mat4& v)  { glUniformMatrix4fv(location, 1u, GL_FALSE, glm::value_ptr(v)); }
             }, value);
         }
     }

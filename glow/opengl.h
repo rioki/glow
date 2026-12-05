@@ -20,17 +20,6 @@
 // THE SOFTWARE.
 
 #pragma once
+#include "config.h"
 
-#include <stdexcept>
-#include <string>
-#include <string_view>
-#include <array>
-#include <vector>
-#include <map>
-
-#define GLEW_NO_GLU
-#include <GL/glew.h>
-
-#include <glm/fwd.hpp>
-#include <glm/glm.hpp>
-#include <glm/gtc/type_ptr.hpp>
+#include "glad.h"
