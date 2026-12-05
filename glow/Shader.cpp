@@ -268,7 +268,7 @@ namespace glow
         auto loc = get_uniform_location(id);
         if (loc != -1)
         {
-            glUniform1i(loc, value);
+            glProgramUniform1i(handle, loc, value);
         }
     }
 
@@ -277,7 +277,7 @@ namespace glow
         auto loc = get_uniform_location(id);
         if (loc != -1)
         {
-            glUniform1i(loc, value);
+            glProgramUniform1i(handle, loc, value);
         }
     }
 
@@ -286,7 +286,7 @@ namespace glow
         auto loc = get_uniform_location(id);
         if (loc != -1)
         {
-            glUniform1i(loc, value);
+            glProgramUniform1ui(handle, loc, value);
         }
     }
 
@@ -295,7 +295,7 @@ namespace glow
         auto loc = get_uniform_location(id);
         if (loc != -1)
         {
-            glUniform1f(loc, value);
+            glProgramUniform1f(handle, loc, value);
         }
     }
 
@@ -304,7 +304,7 @@ namespace glow
         auto loc = get_uniform_location(id);
         if (loc != -1)
         {
-            glUniform1d(loc, value);
+            glProgramUniform1d(handle, loc, value);
         }
     }
 
@@ -313,7 +313,7 @@ namespace glow
         auto loc = get_uniform_location(id);
         if (loc != -1)
         {
-            glUniform2i(loc, value.x, value.y);
+            glProgramUniform2i(handle, loc, value.x, value.y);
         }
     }
 
@@ -322,7 +322,7 @@ namespace glow
         auto loc = get_uniform_location(id);
         if (loc != -1)
         {
-            glUniform3i(loc, value.x, value.y, value.z);
+            glProgramUniform3i(handle, loc, value.x, value.y, value.z);
         }
     }
 
@@ -331,7 +331,7 @@ namespace glow
         auto loc = get_uniform_location(id);
         if (loc != -1)
         {
-            glUniform4i(loc, value.x, value.y, value.z, value.w);
+            glProgramUniform4i(handle, loc, value.x, value.y, value.z, value.w);
         }
     }
 
@@ -340,7 +340,7 @@ namespace glow
         auto loc = get_uniform_location(id);
         if (loc != -1)
         {
-            glUniform2ui(loc, value.x, value.y);
+            glProgramUniform2ui(handle, loc, value.x, value.y);
         }
     }
 
@@ -349,7 +349,7 @@ namespace glow
         auto loc = get_uniform_location(id);
         if (loc != -1)
         {
-            glUniform3ui(loc, value.x, value.y, value.z);
+            glProgramUniform3ui(handle, loc, value.x, value.y, value.z);
         }
     }
 
@@ -358,7 +358,7 @@ namespace glow
         auto loc = get_uniform_location(id);
         if (loc != -1)
         {
-            glUniform4ui(loc, value.x, value.y, value.z, value.w);
+            glProgramUniform4ui(handle, loc, value.x, value.y, value.z, value.w);
         }
     }
 
@@ -367,7 +367,7 @@ namespace glow
         auto loc = get_uniform_location(id);
         if (loc != -1)
         {
-            glUniform2f(loc, value.x, value.y);
+            glProgramUniform2f(handle, loc, value.x, value.y);
         }
     }
 
@@ -376,7 +376,7 @@ namespace glow
         auto loc = get_uniform_location(id);
         if (loc != -1)
         {
-            glUniform3f(loc, value.x, value.y, value.z);
+            glProgramUniform3f(handle, loc, value.x, value.y, value.z);
         }
     }
 
@@ -385,7 +385,7 @@ namespace glow
         auto loc = get_uniform_location(id);
         if (loc != -1)
         {
-            glUniform4f(loc, value.x, value.y, value.z, value.w);
+            glProgramUniform4f(handle, loc, value.x, value.y, value.z, value.w);
         }
     }
 
@@ -394,7 +394,7 @@ namespace glow
         auto loc = get_uniform_location(id);
         if (loc != -1)
         {
-            glUniform2d(loc, value.x, value.y);
+            glProgramUniform2d(handle, loc, value.x, value.y);
         }
     }
 
@@ -403,7 +403,7 @@ namespace glow
         auto loc = get_uniform_location(id);
         if (loc != -1)
         {
-            glUniform3d(loc, value.x, value.y, value.z);
+            glProgramUniform3d(handle, loc, value.x, value.y, value.z);
         }
     }
 
@@ -412,7 +412,7 @@ namespace glow
         auto loc = get_uniform_location(id);
         if (loc != -1)
         {
-            glUniform4d(loc, value.x, value.y, value.z, value.w);
+            glProgramUniform4d(handle, loc, value.x, value.y, value.z, value.w);
         }
     }
 
@@ -421,7 +421,7 @@ namespace glow
         auto loc = get_uniform_location(id);
         if (loc != -1)
         {
-            glUniformMatrix2fv(loc, 1u, GL_FALSE, glm::value_ptr(value));
+            glProgramUniformMatrix2fv(handle, loc, 1u, GL_FALSE, glm::value_ptr(value));
         }
     }
 
@@ -430,7 +430,7 @@ namespace glow
         auto loc = get_uniform_location(id);
         if (loc != -1)
         {
-            glUniformMatrix3fv(loc, 1u, GL_FALSE, glm::value_ptr(value));
+            glProgramUniformMatrix3fv(handle, loc, 1u, GL_FALSE, glm::value_ptr(value));
         }
     }
 
@@ -439,7 +439,7 @@ namespace glow
         auto loc = get_uniform_location(id);
         if (loc != -1)
         {
-            glUniformMatrix4fv(loc, 1u, GL_FALSE, glm::value_ptr(value));
+            glProgramUniformMatrix4fv(handle, loc, 1u, GL_FALSE, glm::value_ptr(value));
         }
     }
 
@@ -448,7 +448,7 @@ namespace glow
         auto loc = get_uniform_location(id);
         if (loc != -1)
         {
-            glUniformMatrix2x3fv(loc, 1u, GL_FALSE, glm::value_ptr(value));
+            glProgramUniformMatrix2x3fv(handle, loc, 1u, GL_FALSE, glm::value_ptr(value));
         }
     }
 
@@ -457,7 +457,7 @@ namespace glow
         auto loc = get_uniform_location(id);
         if (loc != -1)
         {
-            glUniformMatrix2x4fv(loc, 1u, GL_FALSE, glm::value_ptr(value));
+            glProgramUniformMatrix2x4fv(handle, loc, 1u, GL_FALSE, glm::value_ptr(value));
         }
     }
 
@@ -466,7 +466,7 @@ namespace glow
         auto loc = get_uniform_location(id);
         if (loc != -1)
         {
-            glUniformMatrix3x2fv(loc, 1u, GL_FALSE, glm::value_ptr(value));
+            glProgramUniformMatrix3x2fv(handle, loc, 1u, GL_FALSE, glm::value_ptr(value));
         }
     }
 
@@ -475,7 +475,7 @@ namespace glow
         auto loc = get_uniform_location(id);
         if (loc != -1)
         {
-            glUniformMatrix3x4fv(loc, 1u, GL_FALSE, glm::value_ptr(value));
+            glProgramUniformMatrix3x4fv(handle, loc, 1u, GL_FALSE, glm::value_ptr(value));
         }
     }
 
@@ -484,7 +484,7 @@ namespace glow
         auto loc = get_uniform_location(id);
         if (loc != -1)
         {
-            glUniformMatrix4x2fv(loc, 1u, GL_FALSE, glm::value_ptr(value));
+            glProgramUniformMatrix4x2fv(handle, loc, 1u, GL_FALSE, glm::value_ptr(value));
         }
     }
 
@@ -493,7 +493,7 @@ namespace glow
         auto loc = get_uniform_location(id);
         if (loc != -1)
         {
-            glUniformMatrix4x3fv(loc, 1u, GL_FALSE, glm::value_ptr(value));
+            glProgramUniformMatrix4x3fv(handle, loc, 1u, GL_FALSE, glm::value_ptr(value));
         }
     }
 
@@ -502,7 +502,7 @@ namespace glow
         auto loc = get_uniform_location(id);
         if (loc != -1)
         {
-            glUniformMatrix2dv(loc, 1u, GL_FALSE, glm::value_ptr(value));
+            glProgramUniformMatrix2dv(handle, loc, 1u, GL_FALSE, glm::value_ptr(value));
         }
     }
 
@@ -511,7 +511,7 @@ namespace glow
         auto loc = get_uniform_location(id);
         if (loc != -1)
         {
-            glUniformMatrix3dv(loc, 1u, GL_FALSE, glm::value_ptr(value));
+            glProgramUniformMatrix3dv(handle, loc, 1u, GL_FALSE, glm::value_ptr(value));
         }
     }
 
@@ -520,7 +520,7 @@ namespace glow
         auto loc = get_uniform_location(id);
         if (loc != -1)
         {
-            glUniformMatrix4dv(loc, 1u, GL_FALSE, glm::value_ptr(value));
+            glProgramUniformMatrix4dv(handle, loc, 1u, GL_FALSE, glm::value_ptr(value));
         }
     }
 
@@ -529,7 +529,7 @@ namespace glow
         auto loc = get_uniform_location(id);
         if (loc != -1)
         {
-            glUniformMatrix2x3dv(loc, 1u, GL_FALSE, glm::value_ptr(value));
+            glProgramUniformMatrix2x3dv(handle, loc, 1u, GL_FALSE, glm::value_ptr(value));
         }
     }
 
@@ -538,7 +538,7 @@ namespace glow
         auto loc = get_uniform_location(id);
         if (loc != -1)
         {
-            glUniformMatrix2x4dv(loc, 1u, GL_FALSE, glm::value_ptr(value));
+            glProgramUniformMatrix2x4dv(handle, loc, 1u, GL_FALSE, glm::value_ptr(value));
         }
     }
 
@@ -547,7 +547,7 @@ namespace glow
         auto loc = get_uniform_location(id);
         if (loc != -1)
         {
-            glUniformMatrix3x2dv(loc, 1u, GL_FALSE, glm::value_ptr(value));
+            glProgramUniformMatrix3x2dv(handle, loc, 1u, GL_FALSE, glm::value_ptr(value));
         }
     }
 
@@ -556,7 +556,7 @@ namespace glow
         auto loc = get_uniform_location(id);
         if (loc != -1)
         {
-            glUniformMatrix3x4dv(loc, 1u, GL_FALSE, glm::value_ptr(value));
+            glProgramUniformMatrix3x4dv(handle, loc, 1u, GL_FALSE, glm::value_ptr(value));
         }
     }
 
@@ -565,7 +565,7 @@ namespace glow
         auto loc = get_uniform_location(id);
         if (loc != -1)
         {
-            glUniformMatrix4x2dv(loc, 1u, GL_FALSE, glm::value_ptr(value));
+            glProgramUniformMatrix4x2dv(handle, loc, 1u, GL_FALSE, glm::value_ptr(value));
         }
     }
 
@@ -574,13 +574,22 @@ namespace glow
         auto loc = get_uniform_location(id);
         if (loc != -1)
         {
-            glUniformMatrix4x3dv(loc, 1u, GL_FALSE, glm::value_ptr(value));
+            glProgramUniformMatrix4x3dv(handle, loc, 1u, GL_FALSE, glm::value_ptr(value));
         }
     }
 
     void Shader::set_uniform(const std::string& id, const Value& value)
     {
         std::visit([this, &id](const auto& v) { set_uniform(id, v); }, value);
+    }
+
+    void Shader::set_sampler(const std::string& id, const GLuint unit)
+    {
+        auto loc = get_uniform_location(id);
+        if (loc != -1)
+        {
+            glProgramUniform1i(handle, loc, static_cast<GLint>(unit));
+        }
     }
 
     int Shader::get_uniform_location(const std::string& id)

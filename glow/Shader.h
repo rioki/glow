@@ -97,17 +97,17 @@ namespace glow
         //! @return this wrapper
         Shader& operator = (Shader&& other) noexcept;
 
-        //! Make this program current for rendering and uniform updates.
+        //! Make this program current for rendering.
         void bind() noexcept;
 
-        //! Set a uniform in the currently bound program.
+        //! Set a uniform directly in this program using direct state access.
         //!
         //! @param id the uniform variable name
         //! @param value the uniform value; its type must match the GLSL uniform
         //!
-        //! This wrapper must own a linked program and bind() must have been
-        //! called on it before setting uniforms. These functions do not bind
-        //! the program automatically. Missing or inactive uniforms are ignored.
+        //! This wrapper must own a linked program, but it need not be bound.
+        //! These functions do not change the currently bound program.
+        //! Missing or inactive uniforms are ignored.
         //!
         //! @{
         void set_uniform(const std::string& id, const bool value);
@@ -154,9 +154,19 @@ namespace glow
         //!
         //! @param name the uniform variable name
         //! @param value the uniform value
-        //! @note The same binding and type requirements apply as for the
+        //! @note The same program and type requirements apply as for the
         //!       typed overloads.
         void set_uniform(const std::string& name, const Value& value);
+
+        //! Set a sampler uniform to a texture unit using direct state access.
+        //!
+        //! @param id the sampler uniform name
+        //! @param unit the texture unit index, not a GL_TEXTUREi enum
+        //!
+        //! This wrapper must own a linked program, but it need not be bound.
+        //! Does not change the currently bound program or bind a texture.
+        //! Missing or inactive samplers are ignored.
+        void set_sampler(const std::string& id, const GLuint unit);
 
         //! Look up and cache a uniform location in this program.
         //!

@@ -202,9 +202,12 @@ namespace glow
             current_shader->set_uniform(name, value);
         }
 
-        for (const auto& [slot, texture] : draw_call.textures)
+        auto slot = GLuint{0u};
+        for (const auto& [name, texture] : draw_call.textures)
         {
             texture->bind(slot);
+            current_shader->set_sampler(name, slot);
+            ++slot;
         }
 
         if (current_mesh != draw_call.mesh)

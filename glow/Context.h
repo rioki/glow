@@ -89,7 +89,8 @@ namespace glow
         {
             std::shared_ptr<VertexBuffer>                    mesh;
             std::map<std::string, Shader::Value>             uniforms;
-            std::map<unsigned int, std::shared_ptr<Texture>> textures;
+            //! Textures indexed by sampler uniform name; draw assigns texture units.
+            std::map<std::string, std::shared_ptr<Texture>>   textures;
         };
 
         Context(Specs specs);
