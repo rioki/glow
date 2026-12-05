@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 4.2)
-project(rioki_glow CXX)
+project(glow CXX)
 
 set(PROJECT_VERSION 0.2.1)
 set(PROJECT_VERSION_MAJOR 0)
@@ -34,18 +34,18 @@ set(SOURCES
 )
 
 # glow library
-add_library(rioki_glow ${SOURCES})
-target_link_libraries(rioki_glow PUBLIC GLEW::GLEW)
-target_link_libraries(rioki_glow PUBLIC glm::glm)
-set_target_properties(rioki_glow PROPERTIES
+add_library(glow ${SOURCES})
+target_link_libraries(glow PUBLIC GLEW::GLEW)
+target_link_libraries(glow PUBLIC glm::glm)
+set_target_properties(glow PROPERTIES
     CXX_STANDARD 20
     PUBLIC_HEADER "${HEADERS}"
 )
 
 # install
 install(
-  TARGETS rioki_glow
-  EXPORT rioki_glowTargets
+  TARGETS glow
+  EXPORT glowTargets
   RUNTIME DESTINATION bin
   LIBRARY DESTINATION lib
   ARCHIVE DESTINATION lib
@@ -53,20 +53,20 @@ install(
 )
 
 include(CMakePackageConfigHelpers)
-write_basic_package_version_file("${PROJECT_BINARY_DIR}/rioki_glowConfigVersion.cmake"
+write_basic_package_version_file("${PROJECT_BINARY_DIR}/glowConfigVersion.cmake"
                                  COMPATIBILITY SameMajorVersion)
 
-configure_package_config_file(${PROJECT_SOURCE_DIR}/rioki_glowConfig.cmake.in
-                                rioki_glowConfig.cmake
-                                INSTALL_DESTINATION share/rioki_glow)
+configure_package_config_file(${PROJECT_SOURCE_DIR}/glowConfig.cmake.in
+                                glowConfig.cmake
+                                INSTALL_DESTINATION share/glow)
 
 install(FILES
-        "${PROJECT_BINARY_DIR}/rioki_glowConfig.cmake"
-        "${PROJECT_BINARY_DIR}/rioki_glowConfigVersion.cmake"
-        DESTINATION share/rioki_glow
+        "${PROJECT_BINARY_DIR}/glowConfig.cmake"
+        "${PROJECT_BINARY_DIR}/glowConfigVersion.cmake"
+        DESTINATION share/glow
 )
 
-install(EXPORT rioki_glowTargets
-        NAMESPACE rioki_glow::
-        DESTINATION share/rioki_glow
+install(EXPORT glowTargets
+        NAMESPACE glow::
+        DESTINATION share/glow
 )
