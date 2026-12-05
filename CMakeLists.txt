@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.8)
+cmake_minimum_required(VERSION 4.2)
 project(rioki_glow CXX)
 
 set(PROJECT_VERSION 0.2.1)

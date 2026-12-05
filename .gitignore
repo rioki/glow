@@ -1,14 +1,2 @@
-
-# Build Output
-
-x86 
-x64
-
-# Visual Studio Temp Files
-
-.vs
-*.user
-
-# Vcpkg Output
-
-vcpkg_installed
+/build
+/vcpkg_installed
