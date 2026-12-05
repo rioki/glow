@@ -1,7 +1,6 @@
 {
     "name": "rioki-glow",
-    "version": "0.2.1",
-    "builtin-baseline": "e2667a41fc2fc578474e9521d7eb90b769569c83",
+    "version": "0.3.0",
     "dependencies": [
         "glm",
         "glew"
