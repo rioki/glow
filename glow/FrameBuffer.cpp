@@ -85,7 +85,7 @@ namespace glow
         assert(glid != 0);
         assert(bound);
 
-        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, texture.glid, 0);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, texture.get_handle(), 0);
 
         assert(glGetError() == GL_NO_ERROR);
     }
@@ -96,20 +96,20 @@ namespace glow
         assert(bound);
         assert(slot < 15);
 
-        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0 + slot, GL_TEXTURE_2D, texture.glid, level);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0 + slot, GL_TEXTURE_2D, texture.get_handle(), level);
         glNamedFramebufferDrawBuffers(glid, slot + 1, buffers);
 
         assert(glGetError() == GL_NO_ERROR);
     }
 
-    void FrameBuffer::attach(unsigned int slot, Texture& texture, CubeFace face, unsigned int level)
+    void FrameBuffer::attach(unsigned int slot, Texture& texture, Texture::CubeFace face, unsigned int level)
     {
         assert(glid != 0);
         assert(bound);
         assert(slot < 15);
 
         GLenum target = GL_TEXTURE_CUBE_MAP_POSITIVE_X + static_cast<GLenum>(face);
-        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0 + slot, target, texture.glid, level);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0 + slot, target, texture.get_handle(), level);
 
         glNamedFramebufferDrawBuffers(glid, slot + 1, buffers);
 

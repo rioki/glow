@@ -26,8 +26,6 @@
 
 namespace glow
 {
-    enum class CubeFace;
-
     //! Frame Buffer Wrapper
     class GLOW_API FrameBuffer
     {
@@ -60,7 +58,7 @@ namespace glow
         //! @param texture the texture to write to
         //! @param face the cubemap face
         //! @param level the mipmap level to write to
-        void attach(unsigned int slot, Texture& texture, CubeFace face, unsigned int level = 0);
+        void attach(unsigned int slot, Texture& texture, Texture::CubeFace face, unsigned int level = 0);
 
     private:
         bool         bound;

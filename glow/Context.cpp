@@ -65,6 +65,13 @@ namespace glow
                 vertex_buffer->release();
             }
         }
+        for (const auto& wtexture : textures)
+        {
+            if (auto texture = wtexture.lock())
+            {
+                texture->release();
+            }
+        }
         if (trace_func)
         {
             glDebugMessageCallback(nullptr, nullptr);
@@ -113,6 +120,13 @@ namespace glow
         auto vertex_buffer = std::make_shared<VertexBuffer>(data);
         vertex_buffers.push_back(vertex_buffer);
         return vertex_buffer;
+    }
+
+    std::shared_ptr<Texture> Context::upload_texture(const Texture::Specs& specs)
+    {
+        auto texture = std::make_shared<Texture>(specs);
+        textures.push_back(texture);
+        return texture;
     }
 
     void set_blend_mode(Context::BlendMode mode)

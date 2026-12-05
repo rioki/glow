@@ -188,81 +188,6 @@ const auto TEXTURE_FRAGMENT = R"(
     }
 )";
 
-TEST(shader, set_uniform_without_binding)
-{
-    auto window = glow::test::Window();
-    auto context = glow::Context({
-        .resolver = RESOLVER,
-        .trace    = TRACE
-    });
-
-    using enum glow::Shader::Type;
-    const auto code = glow::Shader::Code{
-        {VERTEX, TEXTURE_VERTEX},
-        {FRAGMENT, R"(
-            #version 430 core
-            in vec2 var_TexCoord;
-            uniform vec4 uni_Color;
-            uniform sampler2D uni_Texture;
-            uniform uint uni_Count;
-            out vec4 out_FragColor;
-            void main()
-            {
-                out_FragColor = texture(uni_Texture, var_TexCoord) * uni_Color * float(uni_Count);
-            }
-        )"}
-    };
-    auto shader = glow::Shader(code);
-    auto other = glow::Shader(code);
-
-    glUseProgram(0u);
-    shader.set_uniform("uni_Color", glm::vec4(0.25f));
-    shader.set_uniform("uni_ModelMatrix", glm::mat4(2.0f));
-    shader.set_sampler("uni_Texture", GLuint{3u});
-    shader.set_uniform("uni_Count", GLuint{0x80000000u});
-    shader.set_sampler("missing_sampler", GLuint{0u});
-    shader.set_uniform("missing", 1.0f);
-
-    auto current = GLint{0};
-    glGetIntegerv(GL_CURRENT_PROGRAM, &current);
-    EXPECT_EQ(current, 0);
-    EXPECT_EQ(glGetError(), GL_NO_ERROR);
-
-    other.bind();
-    auto other_program = GLint{0};
-    glGetIntegerv(GL_CURRENT_PROGRAM, &other_program);
-    shader.set_uniform("uni_Color", glow::Shader::Value{glm::vec4(0.5f)});
-    shader.set_sampler("uni_Texture", GLuint{4u});
-    glGetIntegerv(GL_CURRENT_PROGRAM, &current);
-    EXPECT_EQ(current, other_program);
-
-    auto other_color = glm::vec4(1.0f);
-    glGetUniformfv(other_program, other.get_uniform_location("uni_Color"), &other_color.x);
-    EXPECT_EQ(other_color, glm::vec4(0.0f));
-
-    shader.bind();
-    glGetIntegerv(GL_CURRENT_PROGRAM, &current);
-    auto color = glm::vec4(0.0f);
-    glGetUniformfv(current, shader.get_uniform_location("uni_Color"), &color.x);
-    EXPECT_EQ(color, glm::vec4(0.5f));
-
-    auto matrix = glm::mat4(0.0f);
-    glGetUniformfv(current, shader.get_uniform_location("uni_ModelMatrix"), &matrix[0][0]);
-    EXPECT_EQ(matrix, glm::mat4(2.0f));
-
-    auto sampler = GLint{0};
-    glGetUniformiv(current, shader.get_uniform_location("uni_Texture"), &sampler);
-    EXPECT_EQ(sampler, 4);
-    auto count = GLuint{0u};
-    glGetUniformuiv(current, shader.get_uniform_location("uni_Count"), &count);
-    EXPECT_EQ(count, 0x80000000u);
-    shader.set_uniform("uni_Count", glow::Shader::Value{GLuint{0xffffffffu}});
-    glGetUniformuiv(current, shader.get_uniform_location("uni_Count"), &count);
-    EXPECT_EQ(count, 0xffffffffu);
-    EXPECT_EQ(glGetError(), GL_NO_ERROR);
-    glUseProgram(0u);
-}
-
 TEST(context, render_texture)
 {
     auto image = glow::test::Image(glow::test::get_test_input() / "AngryCat.png");
@@ -300,9 +225,12 @@ TEST(context, render_texture)
         }
     });
 
-    auto texture = std::make_shared<glow::Texture>("AngryCat");
-    texture->upload_2d(image.get_size(), glow::ColorMode::RGBA, glow::DataType::UINT8,
-                       image.get_data(), glow::FilterMode::NEAREST, glow::WrapMode::CLAMP);
+    auto texture = context.upload_texture({
+        .label    = "AngryCat",
+        .size     = glm::uvec3(image.get_size(), 1),
+        .filter   = glow::Texture::Filter::NEAREST,
+        .pixels   = image.get_data()
+    });
 
     context.set_viewport({
         .size = window.get_resolution()

@@ -105,6 +105,8 @@ namespace glow
         std::shared_ptr<Shader> compile(Shader::Code code);
 
         std::shared_ptr<VertexBuffer> upload_vertex_buffer(const VertexBuffer::Data& data);
+        //! Construct a complete texture; release its GL resources when this context dies.
+        std::shared_ptr<Texture> upload_texture(const Texture::Specs& specs);
 
         void start_pass(const Pass& pass);
         void draw(const DrawCall& draw_call);
@@ -122,6 +124,7 @@ namespace glow
 
         std::vector<std::weak_ptr<Shader>>       shaders;
         std::vector<std::weak_ptr<VertexBuffer>> vertex_buffers;
+        std::vector<std::weak_ptr<Texture>>      textures;
 
         Context(const Context&) = delete;
         Context& operator = (const Context&) = delete;
