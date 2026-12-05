@@ -22,6 +22,7 @@
 #include <glow/Context.h>
 #include <glow/Texture.h>
 
+#include <array>
 #include <iostream>
 
 #include <gtest/gtest.h>
@@ -112,7 +113,10 @@ TEST(context, render_rectangle)
             }}}
         },
         .indexes = {
-            std::vector<glm::uvec3>{{0, 1, 2}, {2, 3, 0}}
+            std::vector<glm::uvec3>{
+                {0, 1, 2},
+                {2, 3, 0}
+            }
         }
     });
 
@@ -221,7 +225,10 @@ TEST(context, render_texture)
             }}}
         },
         .indexes = {
-            std::vector<glm::uvec3>{{0, 1, 2}, {2, 3, 0}}
+            std::vector<glm::uvec3>{
+                {0, 1, 2},
+                {2, 3, 0}
+            }
         }
     });
 
@@ -268,4 +275,283 @@ TEST(context, render_texture)
     window.swap();
 
     EXPECT_IMAGE_REF_EQ(window.screenshot());
+}
+
+TEST(context, render_frame_buffer)
+{
+    auto window = glow::test::Window();
+    auto target = std::shared_ptr<glow::FrameBuffer>();
+    auto frame_buffer_handle = GLuint{0};
+    auto color_handle        = GLuint{0};
+    auto depth_handle        = GLuint{0};
+
+    {
+        auto context = glow::Context({
+            .resolver = RESOLVER,
+            .trace    = TRACE
+        });
+        const auto resolution  = window.get_resolution();
+        const auto target_size = glm::uvec2(96, 64);
+        context.set_viewport({.size = resolution});
+
+        target = context.create_frame_buffer({
+            .label  = "Offscreen",
+            .colors = {{0, {glow::Texture::Specs{
+                .label  = "Offscreen Color",
+                .format = glow::Texture::Format::RGB16F,
+                .size   = glm::uvec3(target_size, 1),
+                .filter = glow::Texture::Filter::NEAREST
+            }}}},
+            .depth = {glow::Texture::Specs{
+                .label  = "Offscreen Depth",
+                .format = glow::Texture::Format::DEPTH_COMPONENT24,
+                .size   = glm::uvec3(target_size, 1)
+            }}
+        });
+        auto color = target->get_color_texture();
+        auto depth = target->get_depth_texture();
+        frame_buffer_handle = target->get_handle();
+        color_handle        = color->get_handle();
+        depth_handle        = depth->get_handle();
+
+        EXPECT_EQ(target->get_size(), target_size);
+        EXPECT_EQ(glCheckNamedFramebufferStatus(frame_buffer_handle, GL_FRAMEBUFFER), GL_FRAMEBUFFER_COMPLETE);
+        auto binding = GLint{0};
+        glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &binding);
+        EXPECT_EQ(binding, 0);
+        glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &binding);
+        EXPECT_EQ(binding, 0);
+
+        using enum glow::Shader::Type;
+        auto offscreen_shader = context.compile({
+            {VERTEX, SIMPLE_VERTEX},
+            {FRAGMENT, SIMPLE_FRAGMENT}
+        });
+        auto screen_shader = context.compile({
+            {VERTEX, TEXTURE_VERTEX},
+            {FRAGMENT, TEXTURE_FRAGMENT}
+        });
+        auto rect = context.upload_vertex_buffer({
+            .attributes = {
+                {"atr_Vertex", {std::vector<glm::vec3>{
+                    {0.0f, 0.0f, 0.0f},
+                    {1.0f, 0.0f, 0.0f},
+                    {1.0f, 1.0f, 0.0f},
+                    {0.0f, 1.0f, 0.0f}
+                }}},
+                {"atr_TexCoord", {std::vector<glm::vec2>{
+                    {0.0f, 0.0f},
+                    {1.0f, 0.0f},
+                    {1.0f, 1.0f},
+                    {0.0f, 1.0f}
+                }}}
+            },
+            .indexes = {std::vector<glm::uvec3>{
+                {0, 1, 2},
+                {2, 3, 0}
+            }}
+        });
+
+        context.start_pass({
+            .id       = "Offscreen",
+            .target   = target,
+            .shader   = offscreen_shader,
+            .uniforms = {
+                {"uni_ProjectionMatrix", glm::ortho(0.0f, 1.0f, 0.0f, 1.0f)},
+                {"uni_ViewMatrix",       glm::mat4(1.0f)}
+            }
+        });
+        auto viewport = std::array<GLint, 4>();
+        glGetIntegerv(GL_VIEWPORT, viewport.data());
+        EXPECT_EQ(viewport, (std::array<GLint, 4>{0, 0, 96, 64}));
+
+        context.clear({
+            .color = glm::vec4(0.0f, 0.0f, 1.0f, 1.0f),
+            .depth = 1.0f
+        });
+        context.draw({
+            .mesh = rect,
+            .uniforms = {
+                {"uni_ModelMatrix", glm::mat4(1.0f)},
+                {"uni_Color",       glm::vec4(1.0f, 0.0f, 1.0f, 1.0f)}
+            }
+        });
+        context.end_pass();
+
+        glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &binding);
+        EXPECT_EQ(binding, 0);
+        glGetIntegerv(GL_VIEWPORT, viewport.data());
+        const auto window_viewport = std::array<GLint, 4>{
+            0, 0, static_cast<GLint>(resolution.x), static_cast<GLint>(resolution.y)
+        };
+        EXPECT_EQ(viewport, window_viewport);
+        EXPECT_EQ(context.get_viewport().size, resolution);
+
+        context.clear({
+            .color = glm::vec4(0.0f, 0.0f, 0.0f, 1.0f),
+            .depth = 1.0f
+        });
+        context.start_pass({
+            .id       = "Present",
+            .shader   = screen_shader,
+            .uniforms = {
+                {"uni_ProjectionMatrix", glm::ortho(0.0f, static_cast<float>(resolution.x),
+                                                   0.0f, static_cast<float>(resolution.y))},
+                {"uni_ViewMatrix",       glm::translate(glm::mat4(1.0f), glm::vec3(100.0f, 100.0f, 0.0f))}
+            }
+        });
+        context.draw({
+            .mesh = rect,
+            .uniforms = {
+                {"uni_ModelMatrix", glm::scale(glm::mat4(1.0f), glm::vec3(150.0f, 150.0f, 1.0f))},
+                {"uni_Color",       glm::vec4(1.0f)}
+            },
+            .textures = {{"uni_Texture", color}}
+        });
+        context.end_pass();
+        window.swap();
+
+        auto reference = glow::test::Image(glow::test::get_test_input() / "context-render_rectangle-ref.png");
+        auto rendered  = window.screenshot();
+        EXPECT_PRED_FORMAT3(glow::test::compare_images, reference, rendered, 0.0f);
+        EXPECT_EQ(glGetError(), GL_NO_ERROR);
+    }
+
+    EXPECT_EQ(target->get_handle(), 0u);
+    EXPECT_EQ(target->get_size(), glm::uvec2(0));
+    EXPECT_EQ(glIsFramebuffer(frame_buffer_handle), GL_FALSE);
+    EXPECT_EQ(glIsTexture(color_handle), GL_FALSE);
+    EXPECT_EQ(glIsTexture(depth_handle), GL_FALSE);
+    target->release();
+    EXPECT_EQ(glGetError(), GL_NO_ERROR);
+}
+
+TEST(context, render_cube_map_and_swap_attachments)
+{
+    auto window = glow::test::Window();
+    auto cube = std::shared_ptr<glow::Texture>();
+    auto cube_handle = GLuint{0};
+
+    {
+        auto context = glow::Context({.resolver = RESOLVER, .trace = TRACE});
+        context.set_viewport({.size = window.get_resolution()});
+        auto target = context.create_frame_buffer({
+            .colors = {{0, {
+                .texture = glow::Texture::Specs{
+                    .type   = glow::Texture::Type::CUBE_MAP,
+                    .size   = {4, 4, 1},
+                    .filter = glow::Texture::Filter::NEAREST
+                },
+                .layer = glow::Texture::CubeFace::XPOS
+            }}},
+            .depth = {glow::Texture::Specs{
+                .format = glow::Texture::Format::DEPTH_COMPONENT24,
+                .size   = {4, 4, 1}
+            }}
+        });
+        cube = target->get_color_texture();
+        cube_handle = cube->get_handle();
+
+        using enum glow::Shader::Type;
+        auto shader = context.compile({{VERTEX, SIMPLE_VERTEX}, {FRAGMENT, SIMPLE_FRAGMENT}});
+        auto rect = context.upload_vertex_buffer({
+            .attributes = {
+                {"atr_Vertex", {std::vector<glm::vec3>{
+                    {0.0f, 0.0f, 0.0f},
+                    {1.0f, 0.0f, 0.0f},
+                    {1.0f, 1.0f, 0.0f},
+                    {0.0f, 1.0f, 0.0f}
+                }}}
+            },
+            .indexes = {std::vector<glm::uvec3>{
+                {0, 1, 2},
+                {2, 3, 0}
+            }}
+        });
+        const auto colors = std::array<glm::u8vec4, 6>{
+            glm::u8vec4(255, 0, 0, 255), glm::u8vec4(0, 255, 0, 255),
+            glm::u8vec4(0, 0, 255, 255), glm::u8vec4(255, 255, 0, 255),
+            glm::u8vec4(0, 255, 255, 255), glm::u8vec4(255, 0, 255, 255)
+        };
+
+        for (int face = 0; face < 6; ++face)
+        {
+            target->attach(0, cube, 0, static_cast<glow::Texture::CubeFace>(face));
+            EXPECT_EQ(glCheckNamedFramebufferStatus(target->get_handle(), GL_FRAMEBUFFER), GL_FRAMEBUFFER_COMPLETE);
+            auto binding = GLint{0};
+            glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &binding);
+            EXPECT_EQ(binding, 0);
+
+            context.start_pass({
+                .target = target,
+                .shader = shader,
+                .uniforms = {
+                    {"uni_ProjectionMatrix", glm::ortho(0.0f, 1.0f, 0.0f, 1.0f)},
+                    {"uni_ViewMatrix",       glm::mat4(1.0f)},
+                    {"uni_ModelMatrix",      glm::mat4(1.0f)}
+                }
+            });
+            context.clear({.color = glm::vec4(0.0f), .depth = 1.0f});
+            context.draw({
+                .mesh = rect,
+                .uniforms = {{"uni_Color", glm::vec4(colors[face]) / 255.0f}}
+            });
+            context.end_pass();
+        }
+
+        auto pixels = std::array<glm::u8vec4, 6 * 4 * 4>();
+        glGetTextureImage(cube_handle, 0, GL_RGBA, GL_UNSIGNED_BYTE, sizeof(pixels), pixels.data());
+        for (std::size_t face = 0; face < colors.size(); ++face)
+        {
+            for (std::size_t pixel = 0; pixel < 16; ++pixel)
+            {
+                EXPECT_EQ(pixels[face * 16 + pixel], colors[face]);
+            }
+        }
+
+        auto replacement = context.upload_texture({
+            .size = {8, 8, 1}, .filter = glow::Texture::Filter::LINEAR_MIPMAP
+        });
+        target->attach(0, replacement, 1);
+        EXPECT_EQ(target->get_color_texture(), replacement);
+        EXPECT_EQ(target->get_size(), glm::uvec2(4, 4));
+        EXPECT_EQ(glIsTexture(cube_handle), GL_TRUE);
+
+        auto depth = context.upload_texture({
+            .format = glow::Texture::Format::DEPTH_COMPONENT24, .size = {8, 8, 1}
+        });
+        target->attach_depth(depth);
+        target->attach(0, replacement);
+        EXPECT_EQ(target->get_size(), glm::uvec2(8, 8));
+        context.start_pass({.target = target, .shader = shader});
+        auto viewport = std::array<GLint, 4>();
+        glGetIntegerv(GL_VIEWPORT, viewport.data());
+        EXPECT_EQ(viewport, (std::array<GLint, 4>{0, 0, 8, 8}));
+        context.end_pass();
+
+        target->attach(2, replacement);
+        target->attach(0, nullptr);
+        EXPECT_EQ(target->get_color_texture(), nullptr);
+        EXPECT_EQ(target->get_color_texture(2), replacement);
+        target->bind();
+        auto buffer = GLint{0};
+        glGetIntegerv(GL_DRAW_BUFFER0, &buffer);
+        EXPECT_EQ(buffer, GL_NONE);
+        glGetIntegerv(GL_DRAW_BUFFER2, &buffer);
+        EXPECT_EQ(buffer, GL_COLOR_ATTACHMENT2);
+        glGetIntegerv(GL_READ_BUFFER, &buffer);
+        EXPECT_EQ(buffer, GL_COLOR_ATTACHMENT2);
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+
+        target->attach(2, nullptr);
+        EXPECT_EQ(glCheckNamedFramebufferStatus(target->get_handle(), GL_FRAMEBUFFER), GL_FRAMEBUFFER_COMPLETE);
+        EXPECT_EQ(target->get_depth_texture(), depth);
+        EXPECT_EQ(glGetError(), GL_NO_ERROR);
+    }
+
+    // The automatically created cube is still tracked after replacement and
+    // after its framebuffer has been destroyed.
+    EXPECT_EQ(cube->get_handle(), 0u);
+    EXPECT_EQ(glIsTexture(cube_handle), GL_FALSE);
+    EXPECT_EQ(glGetError(), GL_NO_ERROR);
 }

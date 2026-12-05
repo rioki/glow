@@ -33,6 +33,7 @@
 #include "Shader.h"
 #include "VertexBuffer.h"
 #include "Texture.h"
+#include "FrameBuffer.h"
 
 namespace glow
 {
@@ -52,7 +53,7 @@ namespace glow
         struct Viewport
         {
             glm::uvec2 position = glm::uvec2(0u);
-            glm::uvec2 size;
+            glm::uvec2 size = glm::uvec2(0u);
         };
 
         struct ClearConfig
@@ -77,12 +78,13 @@ namespace glow
 
         struct Pass
         {
-            std::string                          id                = "Unnamed Pass";
-            //std::shared_ptr<FrameBuffer>        target;           // May be null, then render to device buffer.
+            std::string                         id              = "Unnamed Pass";
+            //! Null renders to the window viewport; otherwise use the target's full size.
+            std::shared_ptr<FrameBuffer>         target;
             std::shared_ptr<Shader>              shader;
             std::map<std::string, Shader::Value> uniforms;
-            BlendMode                            blend_mode        = BlendMode::ALPHA;
-            DepthTestMode                        depth_test_mode   = DepthTestMode::FULL;
+            BlendMode                           blend_mode      = BlendMode::ALPHA;
+            DepthTestMode                       depth_test_mode = DepthTestMode::FULL;
         };
 
         struct DrawCall
@@ -107,9 +109,13 @@ namespace glow
         std::shared_ptr<VertexBuffer> upload_vertex_buffer(const VertexBuffer::Data& data);
         //! Construct a complete texture; release its GL resources when this context dies.
         std::shared_ptr<Texture> upload_texture(const Texture::Specs& specs);
+        //! Construct a framebuffer; release it before tracked textures at context destruction.
+        //! Embedded texture specifications are created and tracked through upload_texture().
+        std::shared_ptr<FrameBuffer> create_frame_buffer(const FrameBuffer::Specs& specs);
 
         void start_pass(const Pass& pass);
         void draw(const DrawCall& draw_call);
+        //! Finish the pass; offscreen passes restore the window framebuffer/viewport.
         void end_pass();
 
         void trace(GLenum source, GLenum type, GLuint id, GLenum severity, const std::string_view message) const;
@@ -118,12 +124,14 @@ namespace glow
         const bool                    debug_groups;
         const TraceFunc               trace_func;
 
-        Viewport                      current_viewport;
-        std::shared_ptr<Shader>       current_shader;
+        Viewport                       current_viewport;
+        std::shared_ptr<FrameBuffer>    current_target;
+        std::shared_ptr<Shader>         current_shader;
         std::shared_ptr<VertexBuffer> current_mesh;
 
         std::vector<std::weak_ptr<Shader>>       shaders;
         std::vector<std::weak_ptr<VertexBuffer>> vertex_buffers;
+        std::vector<std::weak_ptr<FrameBuffer>>   frame_buffers;
         std::vector<std::weak_ptr<Texture>>      textures;
 
         Context(const Context&) = delete;

@@ -57,7 +57,9 @@ namespace glow
     //!             {0.0f, 1.0f, 0.0f}
     //!         }}}
     //!     },
-    //!     .indexes = {std::vector<glm::uvec3>{{0, 1, 2}}}
+    //!     .indexes = {std::vector<glm::uvec3>{
+    //!         {0, 1, 2}
+    //!     }}
     //! });
     //! shader.bind();
     //! mesh.bind(shader);

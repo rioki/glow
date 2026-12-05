@@ -22,6 +22,8 @@
 #include "Shader.h"
 
 #include <cassert>
+#include <fstream>
+#include <sstream>
 #include <stdexcept>
 #include <utility>
 
@@ -31,6 +33,51 @@
 
 namespace glow
 {
+    std::string load_glsl_source(const std::filesystem::path& file, unsigned int source_id, std::map<unsigned int, std::filesystem::path>& source_files)
+    {
+        auto stream = std::ifstream(file);
+        if (!stream)
+        {
+            throw std::runtime_error("Failed to open shader " + file.string());
+        }
+
+        auto result = std::ostringstream();
+        auto line   = std::string();
+        auto line_number = 0u;
+        while (std::getline(stream, line))
+        {
+            ++line_number;
+            if (line.starts_with("#include \""))
+            {
+                const auto end = line.find('"', 10);
+                const auto include_file = file.parent_path() / line.substr(10, end - 10);
+                const auto include_id = static_cast<unsigned int>(source_files.size());
+                source_files.emplace(include_id, include_file);
+
+                result << "#line 1 " << include_id << '\n';
+                result << load_glsl_source(include_file, include_id, source_files);
+                result << "#line " << line_number + 1 << ' ' << source_id << '\n';
+            }
+            else
+            {
+                result << line << '\n';
+            }
+        }
+        return result.str();
+    }
+
+    std::string load_glsl(const std::filesystem::path& file)
+    {
+        auto source_files = std::map<unsigned int, std::filesystem::path>();
+        return load_glsl(file, source_files);
+    }
+
+    std::string load_glsl(const std::filesystem::path& file, std::map<unsigned int, std::filesystem::path>& source_files)
+    {
+        source_files = {{0, file}};
+        return load_glsl_source(file, 0, source_files);
+    }
+
     std::string get_shader_log(GLuint shader)
     {
         auto length = GLint{0};

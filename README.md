@@ -34,6 +34,34 @@ to setup your build environment.
 
 CMake is available, but mostly serves are vcpkg integration.
 
+## PBR rendering test
+
+Tests use FreeImage for image loading and saving (including linear floating-point
+EXR); SDL is used for windows and surfaces only. The vcpkg manifest pins FreeImage
+to its last available port version.
+
+Run the garden material test with an OpenGL 4.6 display/context available:
+
+```sh
+cmake --build build/debug -j 4
+build/debug/glow-test --gtest_filter=pbr.garden_materials
+```
+
+It converts `glow-test/input/chinese_garden_1k.exr` into a cubemap, precomputes
+diffuse irradiance, GGX reflection mips and a split-sum BRDF LUT, then renders a
+10×10 leaf-covered plane and a lacquered cherry-wood sphere. Albedo maps are sRGB;
+normal and surface maps are linear. Lighting stays 32-bit float until tone mapping.
+The ground uses approximate sphere contact occlusion, not a directional shadow.
+An EXR loading failure stops the test without fallback lighting.
+
+Output images are `glow-test/output/pbr-garden_materials.png` and
+`glow-test/output/pbr-garden-cubemap.png`. The scene is compared against
+`glow-test/input/pbr-garden_materials-ref.png`.
+
+The test, geometry helpers, lighting precomputation and scene rendering all live
+in `glow-test/test_pbr.cpp`. Shader inputs (including local GLSL includes) live
+in `glow-test/input/shaders/pbr/`.
+
 ## License
 
 The glow libary is provided under the MIT license, see [LICENSE.txt](LICENSE.txt)

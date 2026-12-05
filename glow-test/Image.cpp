@@ -22,16 +22,135 @@
 #include "Image.h"
 
 #include <cassert>
+#include <cmath>
+#include <cstring>
+#include <iostream>
+#include <memory>
+#include <mutex>
+#include <stdexcept>
 #include <utility>
+
+#include <FreeImage.h>
 
 namespace glow::test
 {
+    // Adapted from pkzo's FreeImageTexture, Copyright 2010-2026 Sean Farrell.
+    thread_local std::string free_image_error;
+
+    void DLL_CALLCONV free_image_trace(FREE_IMAGE_FORMAT, const char* message)
+    {
+        free_image_error = message;
+        std::cerr << "FreeImage: " << message << std::endl;
+    }
+
+    class FreeImageSentry
+    {
+    public:
+        FreeImageSentry()
+        {
+            const auto lock = std::lock_guard(mutex);
+            if (use_count++ == 0)
+            {
+                FreeImage_Initialise();
+                FreeImage_SetOutputMessage(free_image_trace);
+            }
+        }
+
+        ~FreeImageSentry()
+        {
+            const auto lock = std::lock_guard(mutex);
+            if (--use_count == 0)
+            {
+                FreeImage_DeInitialise();
+            }
+        }
+
+    private:
+        static std::mutex   mutex;
+        static unsigned int use_count;
+
+        FreeImageSentry(const FreeImageSentry&) = delete;
+        FreeImageSentry& operator = (const FreeImageSentry&) = delete;
+    };
+
+    std::mutex   FreeImageSentry::mutex;
+    unsigned int FreeImageSentry::use_count = 0;
+
     Image::Image(const std::filesystem::path& path)
     {
-        surface = IMG_Load(reinterpret_cast<const char*>(path.u8string().c_str()));
+        const auto sentry = FreeImageSentry();
+        free_image_error.clear();
+
+#ifdef _WIN32
+        const auto format = FreeImage_GetFileTypeU(path.c_str(), 0);
+        auto raw = FreeImage_LoadU(format, path.c_str(), format == FIF_JPEG ? JPEG_ACCURATE : 0);
+#else
+        const auto format = FreeImage_GetFileType(path.c_str(), 0);
+        auto raw = FreeImage_Load(format, path.c_str(), format == FIF_JPEG ? JPEG_ACCURATE : 0);
+#endif
+        auto bitmap = std::unique_ptr<FIBITMAP, decltype(&FreeImage_Unload)>(raw, FreeImage_Unload);
+        if (!bitmap)
+        {
+            throw std::runtime_error("Failed to load '" + path.string() + "': " + free_image_error);
+        }
+
+        auto type = FreeImage_GetImageType(bitmap.get());
+        if (type == FIT_BITMAP && FreeImage_GetBPP(bitmap.get()) != 32)
+        {
+            bitmap.reset(FreeImage_ConvertTo32Bits(bitmap.get()));
+        }
+        else if (type != FIT_BITMAP && type != FIT_FLOAT && type != FIT_RGBF && type != FIT_RGBAF)
+        {
+            bitmap.reset(FreeImage_ConvertToRGBF(bitmap.get()));
+        }
+        if (!bitmap)
+        {
+            throw std::runtime_error("Failed to convert image '" + path.string() + "'");
+        }
+
+        type = FreeImage_GetImageType(bitmap.get());
+        const auto width  = FreeImage_GetWidth(bitmap.get());
+        const auto height = FreeImage_GetHeight(bitmap.get());
+        const auto pixels = type == FIT_BITMAP ? SDL_PIXELFORMAT_RGBA32 :
+                            type == FIT_RGBAF ? SDL_PIXELFORMAT_RGBA128_FLOAT : SDL_PIXELFORMAT_RGB96_FLOAT;
+        surface = SDL_CreateSurface(width, height, pixels);
         if (surface == nullptr)
         {
             throw std::runtime_error(SDL_GetError());
+        }
+
+        // FreeImage stores rows bottom-up; Image/SDL coordinates remain top-down.
+        // Floating-point rows are copied as floats, preserving linear HDR values.
+        for (auto y = 0u; y < height; ++y)
+        {
+            const auto source = FreeImage_GetScanLine(bitmap.get(), height - 1 - y);
+            auto destination = static_cast<BYTE*>(surface->pixels) + y * surface->pitch;
+            if (type == FIT_BITMAP)
+            {
+                for (auto x = 0u; x < width; ++x)
+                {
+                    destination[4 * x + 0] = source[4 * x + FI_RGBA_RED];
+                    destination[4 * x + 1] = source[4 * x + FI_RGBA_GREEN];
+                    destination[4 * x + 2] = source[4 * x + FI_RGBA_BLUE];
+                    destination[4 * x + 3] = source[4 * x + FI_RGBA_ALPHA];
+                }
+            }
+            else if (type == FIT_FLOAT)
+            {
+                const auto input = reinterpret_cast<const float*>(source);
+                auto output = reinterpret_cast<float*>(destination);
+                for (auto x = 0u; x < width; ++x)
+                {
+                    output[3 * x + 0] = input[x];
+                    output[3 * x + 1] = input[x];
+                    output[3 * x + 2] = input[x];
+                }
+            }
+            else
+            {
+                const auto components = type == FIT_RGBAF ? 4u : 3u;
+                std::memcpy(destination, source, width * components * sizeof(float));
+            }
         }
     }
 
@@ -111,10 +230,37 @@ namespace glow::test
 
     void Image::save(const std::filesystem::path& path) const
     {
-        auto success = IMG_SavePNG(surface, reinterpret_cast<const char*>(path.u8string().c_str()));
-        if (success == false)
+        const auto sentry = FreeImageSentry();
+        free_image_error.clear();
+        const auto size = get_size();
+        auto bitmap = std::unique_ptr<FIBITMAP, decltype(&FreeImage_Unload)>(
+            FreeImage_AllocateT(FIT_BITMAP, size.x, size.y, 32), FreeImage_Unload);
+        if (!bitmap)
         {
-            throw std::runtime_error(SDL_GetError());
+            throw std::runtime_error("Failed to allocate output image");
+        }
+        for (auto y = 0u; y < size.y; ++y)
+        {
+            auto row = FreeImage_GetScanLine(bitmap.get(), size.y - 1 - y);
+            for (auto x = 0u; x < size.x; ++x)
+            {
+                const auto color = glm::clamp(get_pixel({x, y}), 0.0f, 1.0f) * 255.0f;
+                row[4 * x + FI_RGBA_RED]   = static_cast<BYTE>(std::round(color.r));
+                row[4 * x + FI_RGBA_GREEN] = static_cast<BYTE>(std::round(color.g));
+                row[4 * x + FI_RGBA_BLUE]  = static_cast<BYTE>(std::round(color.b));
+                row[4 * x + FI_RGBA_ALPHA] = static_cast<BYTE>(std::round(color.a));
+            }
+        }
+#ifdef _WIN32
+        const auto format = FreeImage_GetFIFFromFilenameU(path.c_str());
+        const auto success = FreeImage_SaveU(format, bitmap.get(), path.c_str());
+#else
+        const auto format = FreeImage_GetFIFFromFilename(path.c_str());
+        const auto success = FreeImage_Save(format, bitmap.get(), path.c_str());
+#endif
+        if (!success)
+        {
+            throw std::runtime_error("Failed to save '" + path.string() + "': " + free_image_error);
         }
     }
 

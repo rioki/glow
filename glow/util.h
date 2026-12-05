@@ -67,7 +67,7 @@ namespace glow
         }
     }
 
-    GLOW_EXPORT void trace(const std::string& file, const unsigned int line, const std::string_view msg) noexcept;
+    GLOW_API void trace(const std::string& file, const unsigned int line, const std::string_view msg) noexcept;
 
     template <typename Arg0, typename ... Args>
     void trace(const std::string& file, const unsigned int line, const std::string_view format, Arg0 arg0, Args ... args) noexcept
@@ -76,11 +76,11 @@ namespace glow
         trace(file, line, msg);
     }
 
-    GLOW_EXPORT void handle_assert(const std::string& file, const unsigned int line, const std::string_view scond) noexcept;
+    GLOW_API void handle_assert(const std::string& file, const unsigned int line, const std::string_view scond) noexcept;
 
-    GLOW_EXPORT void handle_fail(const std::string& file, const unsigned int line, const std::string_view message) noexcept;
+    GLOW_API void handle_fail(const std::string& file, const unsigned int line, const std::string_view message) noexcept;
 
-    GLOW_EXPORT void check_gl_error(const std::string& file, const unsigned int line) noexcept;
+    GLOW_API void check_gl_error(const std::string& file, const unsigned int line) noexcept;
 #endif
 
     template<class... Ts> struct overloaded : Ts... { using Ts::operator()...; };

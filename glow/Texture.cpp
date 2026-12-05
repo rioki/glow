@@ -273,7 +273,7 @@ namespace glow
 
         if (mipmapped && base_pixels && !explicit_mipmaps)
         {
-            glGenerateTextureMipmap(glid);
+            generate_mipmaps();
         }
     }
 
@@ -317,6 +317,12 @@ namespace glow
     GLsizei Texture::get_mipmap_levels() const noexcept
     {
         return levels;
+    }
+
+    void Texture::generate_mipmaps() const noexcept
+    {
+        assert(glid != 0);
+        glGenerateTextureMipmap(glid);
     }
 
     void Texture::bind(GLuint unit) const noexcept

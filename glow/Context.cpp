@@ -65,6 +65,13 @@ namespace glow
                 vertex_buffer->release();
             }
         }
+        for (const auto& wframe_buffer : frame_buffers)
+        {
+            if (auto frame_buffer = wframe_buffer.lock())
+            {
+                frame_buffer->release();
+            }
+        }
         for (const auto& wtexture : textures)
         {
             if (auto texture = wtexture.lock())
@@ -129,6 +136,29 @@ namespace glow
         return texture;
     }
 
+    std::shared_ptr<FrameBuffer> Context::create_frame_buffer(const FrameBuffer::Specs& specs)
+    {
+        auto resolved = specs;
+        const auto create_texture = [this](FrameBuffer::Attachment& attachment) {
+            if (const auto texture_specs = std::get_if<Texture::Specs>(&attachment.texture))
+            {
+                attachment.texture = upload_texture(*texture_specs);
+            }
+        };
+
+        for (auto& [slot, attachment] : resolved.colors)
+        {
+            create_texture(attachment);
+        }
+        create_texture(resolved.depth);
+        create_texture(resolved.stencil);
+        create_texture(resolved.depth_stencil);
+
+        auto frame_buffer = std::make_shared<FrameBuffer>(resolved);
+        frame_buffers.push_back(frame_buffer);
+        return frame_buffer;
+    }
+
     void set_blend_mode(Context::BlendMode mode)
     {
         switch (mode)
@@ -180,18 +210,17 @@ namespace glow
             glPushDebugGroup(GL_DEBUG_SOURCE_APPLICATION, 0, static_cast<GLsizei>(pass.id.size()), pass.id.data());
         }
 
-        //if (pass.target != nullptr)
+        current_target = pass.target;
+        if (current_target)
         {
-            /*current_target = pass.target;
             current_target->bind();
 
-            auto s = pass.target->get_size();
-            glViewport(0, 0, s.x, s.y);*/
+            const auto size = current_target->get_size();
+            glViewport(0, 0, size.x, size.y);
         }
-        //else
+        else
         {
             glBindFramebuffer(GL_FRAMEBUFFER, 0);
-            //current_target = nullptr;
 
             glViewport(current_viewport.position.x, current_viewport.position.y, current_viewport.size.x, current_viewport.size.y);
         }
@@ -236,7 +265,14 @@ namespace glow
     {
         current_mesh = nullptr;
         current_shader = nullptr;
-        //current_target = nullptr;
+
+        if (current_target)
+        {
+            glBindFramebuffer(GL_FRAMEBUFFER, 0);
+            glViewport(current_viewport.position.x, current_viewport.position.y,
+                       current_viewport.size.x, current_viewport.size.y);
+            current_target = nullptr;
+        }
 
         if (debug_groups)
         {

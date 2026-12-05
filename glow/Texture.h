@@ -282,6 +282,17 @@ namespace glow
         //! GL_TEXTURE_MAX_LEVEL index. Empty wrappers report zero.
         GLsizei    get_mipmap_levels() const noexcept;
 
+        //! Regenerate allocated mip levels from the current base-level contents.
+        //!
+        //! Useful after rendering into the base level; initialize all six base
+        //! faces of a cube map before calling. Replaces existing lower-level
+        //! contents, including explicitly uploaded or prefiltered mip levels.
+        //! Does not allocate storage, change sampling parameters, or bind textures.
+        //! A texture with only one allocated level has no lower levels to generate.
+        //! @pre This wrapper owns a texture with a format supporting mip generation,
+        //!      and a compatible OpenGL context is current.
+        void generate_mipmaps() const noexcept;
+
         //! Bind to a zero-based sampler unit without changing the active unit.
         //!
         //! @param unit texture-unit index, not GL_TEXTURE0 + index

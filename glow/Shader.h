@@ -22,6 +22,7 @@
 #pragma once
 #include "config.h"
 
+#include <filesystem>
 #include <string>
 #include <variant>
 #include <map>
@@ -32,6 +33,18 @@
 
 namespace glow
 {
+    //! Load GLSL source, recursively expanding lines starting with #include ".
+    //! Quoted include paths are relative to the file containing the directive.
+    //! Numeric #line directives preserve included and parent source locations.
+    //! The root source has ID zero and is not prefixed, preserving #version.
+    //! No OpenGL context is required. Include cycles are not supported.
+    //! @throws std::runtime_error if a source file cannot be opened
+    GLOW_API std::string load_glsl(const std::filesystem::path& file);
+
+    //! Load GLSL and replace source_files with the source-ID-to-path mapping.
+    //! IDs are assigned in include traversal order, starting at zero for file.
+    GLOW_API std::string load_glsl(const std::filesystem::path& file, std::map<unsigned int, std::filesystem::path>& source_files);
+
     //! Owning, move-only wrapper for a linked OpenGL shader program.
     //!
     //! Compiles GLSL source for each supplied stage and links the stages into
