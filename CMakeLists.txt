@@ -5,13 +5,17 @@ set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 find_package(glm CONFIG REQUIRED)
+find_package(SDL3 CONFIG REQUIRED)
+find_package(SDL3_image CONFIG REQUIRED)
+find_package(GTest CONFIG REQUIRED)
+
+enable_testing()
+include(GoogleTest)
 
 # glow library
 set(GLOW_HEADERS
-    glow/defines.h
+    glow/config.h
     glow/FrameBuffer.h
-    glow/fwd.h
-    glow/glow.h
     glow/Shader.h
     glow/Texture.h
     glow/util.h
@@ -21,16 +25,15 @@ set(GLOW_HEADERS
     glow/opengl.h
 )
 
-set(GLOW_SOURCES
+add_library(glow
     glow/FrameBuffer.cpp
     glow/Shader.cpp
     glow/Texture.cpp
     glow/util.cpp
     glow/VertexBuffer.cpp
     glow/glad.cpp
+    glow/Context.cpp
 )
-
-add_library(glow ${GLOW_SOURCES})
 add_library(glow::glow ALIAS glow)
 target_compile_features(glow PUBLIC cxx_std_23)
 target_include_directories(glow PUBLIC
@@ -40,6 +43,21 @@ target_include_directories(glow PUBLIC
 target_compile_definitions(glow PRIVATE GLOW_BUILD)
 target_link_libraries(glow PUBLIC glm::glm)
 set_target_properties(glow PROPERTIES PUBLIC_HEADER "${GLOW_HEADERS}")
+
+# glow test
+add_executable(glow-test
+    glow-test/Window.cpp
+    glow-test/Image.cpp
+    glow-test/test_context.cpp
+)
+target_link_libraries(glow-test PRIVATE
+    glow
+    GTest::gtest_main
+    SDL3::SDL3
+    SDL3_image::SDL3_image
+)
+target_compile_definitions(glow-test PRIVATE TEST_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/glow-test")
+gtest_discover_tests(glow-test)
 
 # install
 install(

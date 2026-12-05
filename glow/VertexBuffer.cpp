@@ -62,7 +62,7 @@ namespace glow
 
         for (auto& info: buffers)
         {
-            info.adr = shader.get_attribute(info.attribute);
+            info.adr = shader.get_attribute_location(info.attribute);
             if (info.adr != -1)
             {
                 glBindBuffer(GL_ARRAY_BUFFER, info.glid);

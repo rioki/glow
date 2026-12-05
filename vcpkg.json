@@ -1,7 +1,22 @@
 {
     "name": "glow",
     "version": "0.3.0",
+    "license": "MIT",
     "dependencies": [
-        "glm"
+        "glm",
+        "tinyformat",
+        "gtest",
+        {
+            "name": "sdl3",
+            "default-features": false,
+            "features": [
+            { "name": "alsa", "platform": "linux" },
+            { "name": "x11", "platform": "linux" }
+            ]
+        },
+        {
+            "name": "sdl3-image",
+            "features": ["jpeg", "png"]
+        }
     ]
 }

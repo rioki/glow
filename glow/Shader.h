@@ -26,15 +26,15 @@
 #include <string_view>
 #include <variant>
 #include <map>
+
 #include <glm/glm.hpp>
 
 #include "opengl.h"
-#include "Texture.h"
 
 namespace glow
 {
 	//! All accepted uniform variable types.
-    using UniformValue = std::variant<bool, int, uint, float,
+    using UniformValue = std::variant<bool, GLint, GLuint, float,
                                       glm::ivec2, glm::uvec2, glm::vec2,
                                       glm::ivec3, glm::uvec3, glm::vec3,
                                       glm::ivec4, glm::uvec4, glm::vec4,
@@ -44,35 +44,42 @@ namespace glow
     class GLOW_API Shader
     {
     public:
-        Shader() noexcept = default;
+        enum class Type : GLenum
+        {
+            COMPUTE         = GL_COMPUTE_SHADER,
+            VERTEX          = GL_VERTEX_SHADER,
+            TESS_CONTROL    = GL_TESS_CONTROL_SHADER,
+            TESS_EVALUATION = GL_TESS_EVALUATION_SHADER,
+            GEOMETRY        = GL_GEOMETRY_SHADER,
+            FRAGMENT        = GL_FRAGMENT_SHADER
+        };
+
+        using Code = std::map<Type, std::string>;
+
         //! Create shader from code and compile it
-        Shader(const std::string& code);
+        Shader(const Code& code);
+
         ~Shader();
 
-        //! Shader Code
-        //!
-        //! The shader code is one string with macros denoting the different parts.
-        //!
-        //! The following macros are currently used
-        //!
-        //! * GLOW_VERTEX: vertex program
-        //! * GLOW_FRAGMENT: fragment program
-        //!
-        //! @{
-        void set_code(const std::string& value) noexcept;
-        const std::string& get_code() const noexcept;
-        //! @}
-
-        //! Compile the shader.
-        void compile();
-
         //! Bind the shader.
-        //!
-        //! @note the shader must be compiled.
         void bind() noexcept;
 
-        //! Unbind the shader.
-        void unbind() noexcept;
+        void set_uniform(const std::string_view  id, const bool value);
+        void set_uniform(const std::string_view  id, const GLint value);
+        void set_uniform(const std::string_view  id, const GLuint value);
+        void set_uniform(const std::string_view  id, const float value);
+        void set_uniform(const std::string_view  id, const glm::vec2& value);
+        void set_uniform(const std::string_view  id, const glm::vec3& value);
+        void set_uniform(const std::string_view  id, const glm::vec4& value);
+        void set_uniform(const std::string_view  id, const glm::uvec2& value);
+        void set_uniform(const std::string_view  id, const glm::uvec3& value);
+        void set_uniform(const std::string_view  id, const glm::uvec4& value);
+        void set_uniform(const std::string_view  id, const glm::ivec2& value);
+        void set_uniform(const std::string_view  id, const glm::ivec3& value);
+        void set_uniform(const std::string_view  id, const glm::ivec4& value);
+        void set_uniform(const std::string_view  id, const glm::mat2& value);
+        void set_uniform(const std::string_view  id, const glm::mat3& value);
+        void set_uniform(const std::string_view  id, const glm::mat4& value);
 
         //! Set uniform variable.
         //!
@@ -81,38 +88,24 @@ namespace glow
         //!
         //! @note To bind textures first bind the texture to a given slot
         //! and then bind the slot as uint to the variable.
-        void set_uniform(const std::string_view name, const UniformValue& value) noexcept;
+        void set_uniform(const std::string_view name, const UniformValue& value);
 
-        //! Bind texture to a uniform variable.
-        //!
-        //! This code will ensure that each texture gets a unique slot and
-        //! will remain consisten from call to call.
-        //!
-        //! @param name the uniform variable name
-        //! @param texture the texture to bind
-        void set_uniform(const std::string_view name, Texture& texture) noexcept;
-
-        //! Get the texture slot for the given variable name.
-        uint get_texture_slot(const std::string_view name) noexcept;
-
-        //! Get attribute index.
-        //!
-        //! @param name the variable name
-        //! @return the index or -1
-        int get_attribute(const std::string_view name) noexcept;
+        int get_uniform_location(const std::string_view id);
+        int get_attribute_location(const std::string_view id);
 
         //! Bind output to channel.
         //!
         //! @param name the variable name
         //! @param channel the chanel index.
-        void bind_output(const std::string_view name, uint channel) noexcept;
+        void bind_output(const std::string_view name, GLuint channel);
+
+        void release();
 
     private:
-        std::string  code;
-        uint program_id = 0;
+        GLuint handle = 0;
 
-        uint last_texture_slot = 0u;
-        std::map<std::string, uint, std::less<>> texture_slots;
+        std::map<std::string, int, std::less<>> uniform_locations;
+        std::map<std::string, int, std::less<>> attribute_locations;
 
         Shader(const Shader&) = delete;
         const Shader& operator = (const Shader&) = delete;

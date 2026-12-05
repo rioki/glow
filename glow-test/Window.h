@@ -20,10 +20,35 @@
 // THE SOFTWARE.
 
 #pragma once
-#include "config.h"
 
-#include "util.h"
-#include "Shader.h"
-#include "VertexBuffer.h"
-#include "Texture.h"
-#include "FrameBuffer.h"
+#include <functional>
+
+#include <glm/glm.hpp>
+#include <SDL3/SDL.h>
+
+#include "Image.h"
+
+namespace glow::test
+{
+    class Window
+    {
+    public:
+
+        Window(const glm::uvec2& size = glm::uvec2(800, 600));
+        ~Window();
+
+        glm::uvec2 get_size() const;
+        glm::uvec2 get_resolution() const;
+
+        void swap();
+
+        Image screenshot() const;
+
+    private:
+        SDL_Window*   window  = nullptr;
+        SDL_GLContext context = nullptr;
+
+        Window(const Window&) = delete;
+        Window& operator = (const Window&) = delete;
+    };
+}
