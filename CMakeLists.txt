@@ -57,6 +57,7 @@ if(BUILD_TESTING)
     )
     target_link_libraries(glow-test PRIVATE
         glow
+        glad::glad
         GTest::gtest_main
         SDL3::SDL3
         freeimage::FreeImage

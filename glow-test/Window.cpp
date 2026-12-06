@@ -51,6 +51,16 @@ namespace glow::test
             SDL_DestroyWindow(window);
             throw std::runtime_error(SDL_GetError());
         }
+
+        // With static GLAD on Windows, the executable and glow.dll have
+        // separate function tables. Load ours for direct OpenGL calls.
+        if (!gladLoadGLLoader(reinterpret_cast<GLADloadproc>(SDL_GL_GetProcAddress)))
+        {
+            SDL_GL_DestroyContext(context);
+            SDL_DestroyWindow(window);
+            SDL_Quit();
+            throw std::runtime_error("Window: failed to load OpenGL functions");
+        }
     }
 
     Window::~Window()
