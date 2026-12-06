@@ -100,8 +100,8 @@ namespace glow::test
     }
 }
 
-#define EXPECT_IMAGE_NEAR(val1, val2, abs_error) EXPECT_PRED_FORMAT3(::glow::test::compare_image, val1, val2, abs_error)
-#define ASSERT_IMAGE_NEAR(val1, val2, abs_error) ASSERT_PRED_FORMAT3(::glow::test::compare_image, val1, val2, abs_error)
+#define EXPECT_IMAGE_NEAR(val1, val2, abs_error) EXPECT_PRED_FORMAT3(::glow::test::compare_images, val1, val2, abs_error)
+#define ASSERT_IMAGE_NEAR(val1, val2, abs_error) ASSERT_PRED_FORMAT3(::glow::test::compare_images, val1, val2, abs_error)
 #define EXPECT_IMAGE_EQ(val1, val2) EXPECT_IMAGE_NEAR(val1, val2, 0.0f)
 #define ASSERT_IMAGE_EQ(val1, val2) ASSERT_IMAGE_NEAR(val1, val2, 0.0f)
 

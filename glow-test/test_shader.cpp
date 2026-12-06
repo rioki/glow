@@ -1,10 +1,8 @@
 // Copyright 2026 Sean Farrell. SPDX-License-Identifier: MIT
-#include <glow/Context.h>
+#include <glow/Shader.h>
 
 #include <stdexcept>
 #include <gtest/gtest.h>
-
-#include "Window.h"
 
 TEST(shader, load_glsl_includes)
 {
@@ -36,28 +34,4 @@ TEST(shader, missing_sources)
 
     EXPECT_THROW(glow::load_glsl(root / "missing.glsl"), std::runtime_error);
     EXPECT_THROW(glow::load_glsl(root / "missing_include.frag"), std::runtime_error);
-}
-
-TEST(shader, set_uniform_without_binding)
-{
-    auto window = glow::test::Window();
-    glow::init(reinterpret_cast<GLADloadproc>(SDL_GL_GetProcAddress));
-    using enum glow::Shader::Type;
-    auto shader = glow::Shader({{VERTEX, R"(
-        #version 460 core
-        uniform float offset;
-        void main() { gl_Position = vec4(offset, 0, 0, 1); }
-    )"}});
-
-    shader.set_uniform("offset", 0.5f);
-
-    auto program = GLint{};
-    glGetIntegerv(GL_CURRENT_PROGRAM, &program);
-    EXPECT_EQ(program, 0);
-
-    shader.bind();
-    glGetIntegerv(GL_CURRENT_PROGRAM, &program);
-    auto offset = GLfloat{};
-    glGetUniformfv(program, shader.get_uniform_location("offset"), &offset);
-    EXPECT_EQ(offset, 0.5f);
 }

@@ -27,6 +27,11 @@ See [the common OpenGL requirements](glow/opengl.h) for direct wrapper usage.
 Resources created through `Context` are released when it is destroyed, even if
 shared pointers to their wrappers remain.
 
+See [the rendering tests](glow-test/test_context.cpp) for small API examples.
+The original [AngryCat](glow-test/input/AngryCat.png) is Glow's primary texture
+test image and an intentional part of the project's identity. Small scene
+references are maintained with [generate_references.py](glow-test/generate_references.py).
+
 ## Dependencies
 
 Glow requires C++23 and [OpenGL Mathematics][glm], and includes a GLAD loader.

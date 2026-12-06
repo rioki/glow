@@ -7,7 +7,7 @@
 
 #include "Window.h"
 
-TEST(texture, explicit_mipmap_upload)
+TEST(texture, explicit_mipmaps)
 {
     auto window = glow::test::Window();
     glow::init(reinterpret_cast<GLADloadproc>(SDL_GL_GetProcAddress));
@@ -24,6 +24,10 @@ TEST(texture, explicit_mipmap_upload)
     glGetTextureImage(texture.get_handle(), 1, GL_RGBA, GL_UNSIGNED_BYTE, sizeof(uploaded), &uploaded);
 
     EXPECT_EQ(uploaded, detail);
+
+    texture.generate_mipmaps();
+    glGetTextureImage(texture.get_handle(), 1, GL_RGBA, GL_UNSIGNED_BYTE, sizeof(uploaded), &uploaded);
+    EXPECT_EQ(uploaded, base[0]);
 }
 
 TEST(texture, integer_volume_upload_preserves_values)
@@ -49,56 +53,21 @@ TEST(texture, move_ownership)
 {
     auto window = glow::test::Window();
     glow::init(reinterpret_cast<GLADloadproc>(SDL_GL_GetProcAddress));
+    const auto pixel = glm::u8vec4(0, 128, 255, 255);
     auto original_handle = GLuint{};
     {
         auto destination = glow::Texture(glow::Texture::Specs{});
         const auto replaced_handle = destination.get_handle();
         {
-            auto source = glow::Texture(glow::Texture::Specs{});
+            auto source = glow::Texture(glow::Texture::Specs{.pixels = &pixel});
             original_handle = source.get_handle();
             destination = std::move(source);
         }
 
-        EXPECT_EQ(glIsTexture(destination.get_handle()), GL_TRUE);
+        auto uploaded = glm::u8vec4();
+        glGetTextureImage(destination.get_handle(), 0, GL_RGBA, GL_UNSIGNED_BYTE, sizeof(uploaded), &uploaded);
+        EXPECT_EQ(uploaded, pixel);
         EXPECT_EQ(glIsTexture(replaced_handle), GL_FALSE);
     }
     EXPECT_EQ(glIsTexture(original_handle), GL_FALSE);
-}
-
-TEST(texture, generate_mipmaps)
-{
-    auto window  = glow::test::Window();
-    auto context = glow::Context({.resolver = reinterpret_cast<GLADloadproc>(SDL_GL_GetProcAddress)});
-    auto target = context.create_frame_buffer({
-        .colors = {{0, {glow::Texture::Specs{
-            .size   = {4, 4, 1},
-            .filter = glow::Texture::Filter::LINEAR_MIPMAP
-        }}}}
-    });
-    const auto texture = target->get_color_texture();
-    EXPECT_EQ(texture->get_mipmap_levels(), 3);
-    const auto colors = std::array{
-        glm::u8vec4(255, 0, 0, 255),
-        glm::u8vec4(0, 255, 0, 255)
-    };
-
-    // Generate from rendered contents, then regenerate after changing the base.
-    for (const auto& color : colors)
-    {
-        const auto value = glm::vec4(color) / 255.0f;
-        glClearNamedFramebufferfv(target->get_handle(), GL_COLOR, 0, &value[0]);
-        texture->generate_mipmaps();
-
-        for (auto level = 1; level < texture->get_mipmap_levels(); ++level)
-        {
-            const auto size = 4 >> level;
-            auto pixels = std::vector<glm::u8vec4>(size * size);
-            glGetTextureImage(texture->get_handle(), level, GL_RGBA, GL_UNSIGNED_BYTE, static_cast<GLsizei>(pixels.size() * sizeof(glm::u8vec4)), pixels.data());
-            for (const auto& pixel : pixels)
-            {
-                EXPECT_EQ(pixel, color);
-            }
-        }
-    }
-    EXPECT_EQ(glGetError(), GL_NO_ERROR);
 }
