@@ -23,7 +23,7 @@ jobs:
           - triplet: x64-windows
             system: windows-latest
           - triplet: x64-linux
-            system: ubuntu-latest
+            system: ubuntu-24.04
     runs-on: ${{ matrix.system }}
     env:
       VCPKG_DEFAULT_TRIPLET: ${{ matrix.triplet }}
@@ -36,11 +36,6 @@ jobs:
       run: |
         sudo apt-get update
         sudo apt-get install -y --no-install-recommends autoconf autoconf-archive automake libtool libxmu-dev libxi-dev libgl-dev mono-complete
-    - name: Synchronize Mono certificates
-      if: runner.os == 'Linux'
-      run: |
-        sudo apt-get install -y ca-certificates-mono
-        sudo cert-sync /etc/ssl/certs/ca-certificates.crt
     - name: Checkout
       uses: actions/checkout@v3
 
