@@ -12,8 +12,10 @@ permissions:
 jobs:
   build:
     strategy:
+      fail-fast: false
       matrix:
         triplet: [x86-windows, x64-windows, x64-linux, x64-macos]
+        configuration: [debug, release]
         include:
           - triplet: x86-windows
             system: windows-latest
@@ -44,5 +46,5 @@ jobs:
     - name: Build
       uses: lukka/run-cmake@v10
       with:
-        configurePreset: 'ninja'
-        buildPreset: 'ninja'
+        configurePreset: ${{ matrix.configuration }}
+        buildPreset: ${{ matrix.configuration }}
