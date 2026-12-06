@@ -54,6 +54,7 @@ add_executable(glow-test
     glow-test/test_shader.cpp
     glow-test/test_texture.cpp
     glow-test/test_trace.cpp
+    glow-test/test_vertex_buffer.cpp
 )
 target_link_libraries(glow-test PRIVATE
     glow

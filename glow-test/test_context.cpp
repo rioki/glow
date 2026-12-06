@@ -61,6 +61,48 @@ TEST(context, init_without_context)
     EXPECT_EQ(glGetError(), GL_NO_ERROR);
 }
 
+TEST(context, destruction_releases_resources_even_when_wrappers_are_retained)
+{
+    auto window = glow::test::Window();
+    auto shader = std::shared_ptr<glow::Shader>();
+    auto mesh = std::shared_ptr<glow::VertexBuffer>();
+    auto texture = std::shared_ptr<glow::Texture>();
+    auto program_handle = GLint{};
+    auto mesh_handle = GLint{};
+    auto texture_handle = GLuint{};
+    {
+        auto context = glow::Context({.resolver = RESOLVER});
+        using enum glow::Shader::Type;
+        shader = context.compile({
+            {VERTEX, "#version 460 core\nin vec3 position;\nvoid main() { gl_Position = vec4(position, 1); }\n"},
+            {FRAGMENT, "#version 460 core\nout vec4 color;\nvoid main() { color = vec4(1); }\n"}
+        });
+        mesh = context.upload_vertex_buffer({
+            .attributes = {{"position", {std::vector<glm::vec3>{{0, 0, 0}}}}},
+            .indexes = {std::vector<std::uint32_t>{0}}
+        });
+        texture = context.upload_texture(glow::Texture::Specs{});
+        shader->bind();
+        mesh->bind(*shader);
+        glGetIntegerv(GL_CURRENT_PROGRAM, &program_handle);
+        glGetIntegerv(GL_VERTEX_ARRAY_BINDING, &mesh_handle);
+        texture_handle = texture->get_handle();
+        ASSERT_NE(program_handle, 0);
+        ASSERT_NE(mesh_handle, 0);
+        ASSERT_NE(texture_handle, 0u);
+
+        // Unbind so OpenGL can delete the resources immediately.
+        glUseProgram(0);
+        glBindVertexArray(0);
+    }
+
+    EXPECT_EQ(glIsProgram(program_handle), GL_FALSE);
+    EXPECT_EQ(glIsVertexArray(mesh_handle), GL_FALSE);
+    EXPECT_EQ(glIsTexture(texture_handle), GL_FALSE);
+    EXPECT_EQ(texture->get_handle(), 0u);
+    EXPECT_EQ(glGetError(), GL_NO_ERROR);
+}
+
 TEST(context, clear_screen)
 {
     auto window = glow::test::Window();
