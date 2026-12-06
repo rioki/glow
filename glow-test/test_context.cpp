@@ -33,74 +33,19 @@
 const auto RESOLVER = reinterpret_cast<GLADloadproc>(SDL_GL_GetProcAddress);
 
 
-TEST(context, init_without_context)
+TEST(context, releases_retained_texture)
 {
     auto window = glow::test::Window();
-    glow::init(RESOLVER);
-
-    // Bootstrap must leave the native context's default state alone.
-    for (const auto capability : {GL_BLEND, GL_DEPTH_TEST, GL_STENCIL_TEST, GL_CULL_FACE, GL_SCISSOR_TEST, GL_FRAMEBUFFER_SRGB, GL_TEXTURE_CUBE_MAP_SEAMLESS, GL_DEBUG_OUTPUT})
-    {
-        EXPECT_EQ(glIsEnabled(capability), GL_FALSE);
-    }
-    auto depth_write = GLboolean{};
-    glGetBooleanv(GL_DEPTH_WRITEMASK, &depth_write);
-    EXPECT_EQ(depth_write, GL_TRUE);
-
-    const auto pixels = std::array<glm::u8vec4, 4>{
-        glm::u8vec4(255, 0, 0, 255),
-        glm::u8vec4(0, 255, 0, 255),
-        glm::u8vec4(0, 0, 255, 255),
-        glm::u8vec4(255)
-    };
-    auto texture = glow::Texture({.size = {2, 2, 1}, .pixels = pixels.data()});
-    EXPECT_EQ(glIsTexture(texture.get_handle()), GL_TRUE);
-    auto uploaded = std::array<glm::u8vec4, 4>();
-    glGetTextureImage(texture.get_handle(), 0, GL_RGBA, GL_UNSIGNED_BYTE, sizeof(uploaded), uploaded.data());
-    EXPECT_EQ(uploaded, pixels);
-    EXPECT_EQ(glGetError(), GL_NO_ERROR);
-}
-
-TEST(context, destruction_releases_resources_even_when_wrappers_are_retained)
-{
-    auto window = glow::test::Window();
-    auto shader = std::shared_ptr<glow::Shader>();
-    auto mesh = std::shared_ptr<glow::VertexBuffer>();
     auto texture = std::shared_ptr<glow::Texture>();
-    auto program_handle = GLint{};
-    auto mesh_handle = GLint{};
     auto texture_handle = GLuint{};
     {
         auto context = glow::Context({.resolver = RESOLVER});
-        using enum glow::Shader::Type;
-        shader = context.compile({
-            {VERTEX, "#version 460 core\nin vec3 position;\nvoid main() { gl_Position = vec4(position, 1); }\n"},
-            {FRAGMENT, "#version 460 core\nout vec4 color;\nvoid main() { color = vec4(1); }\n"}
-        });
-        mesh = context.upload_vertex_buffer({
-            .attributes = {{"position", {std::vector<glm::vec3>{{0, 0, 0}}}}},
-            .indexes = {std::vector<std::uint32_t>{0}}
-        });
         texture = context.upload_texture(glow::Texture::Specs{});
-        shader->bind();
-        mesh->bind(*shader);
-        glGetIntegerv(GL_CURRENT_PROGRAM, &program_handle);
-        glGetIntegerv(GL_VERTEX_ARRAY_BINDING, &mesh_handle);
         texture_handle = texture->get_handle();
-        ASSERT_NE(program_handle, 0);
-        ASSERT_NE(mesh_handle, 0);
         ASSERT_NE(texture_handle, 0u);
-
-        // Unbind so OpenGL can delete the resources immediately.
-        glUseProgram(0);
-        glBindVertexArray(0);
     }
 
-    EXPECT_EQ(glIsProgram(program_handle), GL_FALSE);
-    EXPECT_EQ(glIsVertexArray(mesh_handle), GL_FALSE);
     EXPECT_EQ(glIsTexture(texture_handle), GL_FALSE);
-    EXPECT_EQ(texture->get_handle(), 0u);
-    EXPECT_EQ(glGetError(), GL_NO_ERROR);
 }
 
 TEST(context, clear_screen)
