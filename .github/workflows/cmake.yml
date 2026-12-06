@@ -85,7 +85,8 @@ jobs:
         mono "$nuget" setapikey "$TOKEN" -Source "$FEED_URL"
 
     - name: Build
-      uses: lukka/run-cmake@v10
-      with:
-        configurePreset: ${{ matrix.configuration }}
-        buildPreset: ${{ matrix.configuration }}
+      shell: bash
+      run: |
+        unset VCPKG_FORCE_SYSTEM_BINARIES
+        cmake --preset ${{ matrix.configuration }}
+        cmake --build --preset ${{ matrix.configuration }}
