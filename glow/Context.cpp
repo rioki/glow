@@ -47,6 +47,14 @@ namespace glow
             glEnable(GL_DEBUG_OUTPUT);
             glDebugMessageCallback(opengl_trace, this);
         }
+        glEnable(GL_TEXTURE_CUBE_MAP_SEAMLESS);
+        glDisable(GL_SCISSOR_TEST);
+        glDisable(GL_FRAMEBUFFER_SRGB);
+        glDepthRange(0, 1);
+        auto viewport = std::array<GLint, 4>();
+        glGetIntegerv(GL_VIEWPORT, viewport.data());
+        current_viewport = {.position = {viewport[0], viewport[1]}, .size = {viewport[2], viewport[3]}};
+        apply_state(pass_state);
     }
 
     Context::~Context()
@@ -85,6 +93,27 @@ namespace glow
         }
     }
 
+    void Context::set_target(std::shared_ptr<FrameBuffer> target, std::optional<Viewport> viewport)
+    {
+        current_target = std::move(target);
+        if (current_target)
+        {
+            current_target->bind();
+            if (!viewport)
+            {
+                viewport = Viewport{.size = current_target->get_size()};
+            }
+        }
+        else
+        {
+            glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        }
+        if (viewport)
+        {
+            set_viewport(*viewport);
+        }
+    }
+
     void Context::set_viewport(Viewport value)
     {
         current_viewport = value;
@@ -104,15 +133,39 @@ namespace glow
         {
             clear_flags |= GL_COLOR_BUFFER_BIT;
             glClearColor(config.color->r, config.color->g, config.color->b, config.color->a);
+            glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
         }
 
         if (config.depth)
         {
             clear_flags |= GL_DEPTH_BUFFER_BIT;
             glClearDepth(*config.depth);
+            glDepthMask(GL_TRUE);
+        }
+
+        if (config.stencil)
+        {
+            clear_flags |= GL_STENCIL_BUFFER_BIT;
+            glClearStencil(*config.stencil);
+            glStencilMaskSeparate(GL_FRONT, ~GLuint{0});
+            glStencilMaskSeparate(GL_BACK, ~GLuint{0});
         }
 
         glClear(clear_flags);
+        if (config.color)
+        {
+            const auto& mask = applied_state->color_write;
+            glColorMask(mask[0], mask[1], mask[2], mask[3]);
+        }
+        if (config.depth)
+        {
+            glDepthMask(applied_state->depth.write);
+        }
+        if (config.stencil)
+        {
+            glStencilMaskSeparate(GL_FRONT, applied_state->stencil.front.write_mask);
+            glStencilMaskSeparate(GL_BACK, applied_state->stencil.back.write_mask);
+        }
     }
 
     std::shared_ptr<Shader> Context::compile(Shader::Code code)
@@ -159,48 +212,69 @@ namespace glow
         return frame_buffer;
     }
 
-    void set_blend_mode(Context::BlendMode mode)
+    void set_capability(GLenum capability, bool enabled)
     {
-        switch (mode)
+        if (enabled)
         {
-            case Context::BlendMode::NONE:
-                glDisable(GL_BLEND);
-                break;
-            case Context::BlendMode::ALPHA:
-                glEnable(GL_BLEND);
-                glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-                break;
-            case Context::BlendMode::ONE:
-                glEnable(GL_BLEND);
-                glBlendFunc(GL_ONE, GL_ONE);
-                break;
-            default:
-                std::unreachable();
-                break;
+            glEnable(capability);
+        }
+        else
+        {
+            glDisable(capability);
         }
     }
 
-    void set_depth_test_mode(Context::DepthTestMode mode)
+    void set_stencil_face(GLenum face, const Context::StencilFaceState& state)
     {
-        switch (mode)
+        glStencilFuncSeparate(face, std::to_underlying(state.compare), state.reference, state.read_mask);
+        glStencilMaskSeparate(face, state.write_mask);
+        glStencilOpSeparate(face, std::to_underlying(state.fail), std::to_underlying(state.depth_fail), std::to_underlying(state.pass));
+    }
+
+    void Context::apply_state(const RenderState& state)
+    {
+        if (!applied_state || applied_state->depth != state.depth)
         {
-            case Context::DepthTestMode::NONE:
-                glDisable(GL_DEPTH_TEST);
-                break;
-            case Context::DepthTestMode::READ:
-                glEnable(GL_DEPTH_TEST);
-                glDepthFunc(GL_LEQUAL);
-                glDepthMask(GL_FALSE);
-                break;
-            case Context::DepthTestMode::FULL:
-                glEnable(GL_DEPTH_TEST);
-                glDepthFunc(GL_LEQUAL);
-                glDepthMask(GL_TRUE);
-                break;
-            default:
-                std::unreachable();
-                break;
+            set_capability(GL_DEPTH_TEST, state.depth.test);
+            glDepthFunc(std::to_underlying(state.depth.compare));
+            glDepthMask(state.depth.write);
         }
+        if (!applied_state || applied_state->blend != state.blend)
+        {
+            const auto& blend = state.blend;
+            set_capability(GL_BLEND, blend.enabled);
+            glBlendFuncSeparate(std::to_underlying(blend.src_rgb), std::to_underlying(blend.dst_rgb), std::to_underlying(blend.src_alpha), std::to_underlying(blend.dst_alpha));
+            glBlendEquationSeparate(std::to_underlying(blend.equation_rgb), std::to_underlying(blend.equation_alpha));
+            glBlendColor(blend.constant.r, blend.constant.g, blend.constant.b, blend.constant.a);
+        }
+        if (!applied_state || applied_state->raster != state.raster)
+        {
+            const auto& raster = state.raster;
+            set_capability(GL_CULL_FACE, raster.cull != CullMode::NONE);
+            if (raster.cull != CullMode::NONE)
+            {
+                glCullFace(std::to_underlying(raster.cull));
+            }
+            glFrontFace(std::to_underlying(raster.front_face));
+            glPolygonMode(GL_FRONT_AND_BACK, std::to_underlying(raster.polygon_mode));
+            set_capability(GL_DEPTH_CLAMP, raster.depth_clamp);
+            set_capability(GL_POLYGON_OFFSET_FILL, raster.depth_bias);
+            set_capability(GL_POLYGON_OFFSET_LINE, raster.depth_bias);
+            set_capability(GL_POLYGON_OFFSET_POINT, raster.depth_bias);
+            glPolygonOffset(raster.depth_bias_factor, raster.depth_bias_units);
+        }
+        if (!applied_state || applied_state->stencil != state.stencil)
+        {
+            set_capability(GL_STENCIL_TEST, state.stencil.test);
+            set_stencil_face(GL_FRONT, state.stencil.front);
+            set_stencil_face(GL_BACK, state.stencil.back);
+        }
+        if (!applied_state || applied_state->color_write != state.color_write)
+        {
+            const auto& mask = state.color_write;
+            glColorMask(mask[0], mask[1], mask[2], mask[3]);
+        }
+        applied_state = state;
     }
 
     void Context::start_pass(const Pass& pass)
@@ -210,19 +284,26 @@ namespace glow
             glPushDebugGroup(GL_DEBUG_SOURCE_APPLICATION, 0, static_cast<GLsizei>(pass.id.size()), pass.id.data());
         }
 
-        current_target = pass.target;
-        if (current_target)
-        {
-            current_target->bind();
+        set_target(pass.target, pass.viewport);
 
-            const auto size = current_target->get_size();
-            glViewport(0, 0, size.x, size.y);
+        if (applied_scissor != pass.scissor)
+        {
+            set_capability(GL_SCISSOR_TEST, pass.scissor.has_value());
+            if (pass.scissor)
+            {
+                glScissor(pass.scissor->position.x, pass.scissor->position.y, pass.scissor->size.x, pass.scissor->size.y);
+            }
+            applied_scissor = pass.scissor;
         }
-        else
+        if (applied_depth_range != pass.depth_range)
         {
-            glBindFramebuffer(GL_FRAMEBUFFER, 0);
-
-            glViewport(current_viewport.position.x, current_viewport.position.y, current_viewport.size.x, current_viewport.size.y);
+            glDepthRange(pass.depth_range[0], pass.depth_range[1]);
+            applied_depth_range = pass.depth_range;
+        }
+        if (applied_framebuffer_srgb != pass.framebuffer_srgb)
+        {
+            set_capability(GL_FRAMEBUFFER_SRGB, pass.framebuffer_srgb);
+            applied_framebuffer_srgb = pass.framebuffer_srgb;
         }
 
         current_mesh = nullptr;
@@ -234,12 +315,14 @@ namespace glow
             current_shader->set_uniform(name, value);
         }
 
-        set_blend_mode(pass.blend_mode);
-        set_depth_test_mode(pass.depth_test_mode);
+        pass_state = pass.state;
+        apply_state(pass_state);
     }
 
     void Context::draw(const DrawCall& draw_call)
     {
+        apply_state(draw_call.state.value_or(pass_state));
+
         for (const auto& [name, value] : draw_call.uniforms)
         {
             current_shader->set_uniform(name, value);
@@ -269,9 +352,12 @@ namespace glow
         if (current_target)
         {
             glBindFramebuffer(GL_FRAMEBUFFER, 0);
-            glViewport(current_viewport.position.x, current_viewport.position.y,
-                       current_viewport.size.x, current_viewport.size.y);
             current_target = nullptr;
+        }
+        if (applied_scissor)
+        {
+            glDisable(GL_SCISSOR_TEST);
+            applied_scissor.reset();
         }
 
         if (debug_groups)

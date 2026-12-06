@@ -182,18 +182,22 @@ namespace glow::test::pbr
     void bake_cube(Context& context, const std::shared_ptr<FrameBuffer>& target, const std::shared_ptr<Shader>& shader, const std::shared_ptr<VertexBuffer>& triangle, const std::string& sampler, const std::shared_ptr<Texture>& source, unsigned levels = 1)
     {
         const auto cube = target->get_color_texture();
+        context.start_pass({
+            .id     = "Bake Cubemap",
+            .target = target,
+            .shader = shader,
+            .state = {
+                .depth = {.test = false, .write = false},
+                .blend = {.enabled = false}
+            }
+        });
         for (auto level = 0u; level < levels; ++level)
         {
+            const auto size = glm::max(glm::uvec2(cube->get_size()) >> level, glm::uvec2(1));
+            context.set_viewport({.size = size});
             for (auto face = 0; face < 6; ++face)
             {
                 target->attach(0, cube, level, static_cast<Texture::CubeFace>(face));
-                context.start_pass({
-                    .id              = "Bake Cubemap",
-                    .target          = target,
-                    .shader          = shader,
-                    .blend_mode      = Context::BlendMode::NONE,
-                    .depth_test_mode = Context::DepthTestMode::NONE
-                });
                 context.draw({
                     .mesh = triangle,
                     .uniforms = {
@@ -202,14 +206,13 @@ namespace glow::test::pbr
                     },
                     .textures = {{sampler, source}}
                 });
-                context.end_pass();
             }
         }
+        context.end_pass();
     }
 
     Lighting bake_lighting(Context& context, const Image& panorama, const std::shared_ptr<VertexBuffer>& triangle)
     {
-        glEnable(GL_TEXTURE_CUBE_MAP_SEAMLESS);
         auto environment = create_cube_target(context, 256, true);
         auto irradiance  = create_cube_target(context, 32, false);
         auto reflection  = create_cube_target(context, 128, true);
@@ -230,8 +233,10 @@ namespace glow::test::pbr
             .id              = "Integrate BRDF",
             .target          = brdf,
             .shader          = load_program(context, "brdf.frag"),
-            .blend_mode      = Context::BlendMode::NONE,
-            .depth_test_mode = Context::DepthTestMode::NONE
+            .state = {
+                .depth = {.test = false, .write = false},
+                .blend = {.enabled = false}
+            }
         });
         context.draw({.mesh = triangle});
         context.end_pass();
@@ -332,11 +337,11 @@ namespace glow::test::pbr
                 {"uni_InverseViewProjection", glm::inverse(projection * view)},
                 {"uni_Camera", camera}
             },
-            .blend_mode      = Context::BlendMode::NONE,
-            .depth_test_mode = Context::DepthTestMode::NONE
+            .state = {
+                .depth = {.test = false, .write = false},
+                .blend = {.enabled = false}
+            }
         });
-        // Clearing depth requires a writable depth mask, regardless of prior state.
-        glDepthMask(GL_TRUE);
         context.clear({.depth = 1.0f});
         context.draw({.mesh = triangle, .textures = {{"uni_Environment", lighting.environment}}});
         context.end_pass();
@@ -354,7 +359,7 @@ namespace glow::test::pbr
                 {"uni_Camera", camera},
                 {"uni_SphereCenter", sphere_center}
             },
-            .blend_mode = Context::BlendMode::NONE
+            .state = {.blend = {.enabled = false}}
         });
         draw_material(plane, ground_material, glm::mat4(1), true);
         draw_material(ball, wood_material, glm::translate(glm::mat4(1), sphere_center), false);
@@ -388,8 +393,11 @@ namespace glow::test::pbr
             .id              = "Tone Map",
             .shader          = tonemap_shader,
             .uniforms        = {{"uni_Exposure", 1.0f}},
-            .blend_mode      = Context::BlendMode::NONE,
-            .depth_test_mode = Context::DepthTestMode::NONE
+            .state = {
+                .depth = {.test = false, .write = false},
+                .blend = {.enabled = false}
+            },
+            .viewport = Context::Viewport{.size = target->get_size()}
         });
         context.draw({.mesh = triangle, .textures = {{"uni_HDR", get_hdr_texture()}}});
         context.end_pass();
@@ -401,8 +409,11 @@ namespace glow::test::pbr
             .id              = "Cubemap Preview",
             .shader          = preview_shader,
             .uniforms        = {{"uni_Exposure", 1.0f}},
-            .blend_mode      = Context::BlendMode::NONE,
-            .depth_test_mode = Context::DepthTestMode::NONE
+            .state = {
+                .depth = {.test = false, .write = false},
+                .blend = {.enabled = false}
+            },
+            .viewport = Context::Viewport{.size = target->get_size()}
         });
         context.draw({.mesh = triangle, .textures = {{"uni_Environment", lighting.environment}}});
         context.end_pass();

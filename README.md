@@ -34,6 +34,43 @@ to setup your build environment.
 
 CMake is available, but mostly serves are vcpkg integration.
 
+## Render state
+
+`Context::Pass::state` supplies draw defaults, grouped into `depth`, `blend`,
+`raster`, and `stencil` settings, plus an RGBA `color_write` mask. A draw can
+supply a complete `state` override; the next draw without an override returns
+to the pass defaults. Context caches the applied state, so callers should not
+modify managed state through raw OpenGL calls.
+
+```cpp
+context.start_pass({
+    .target = target,
+    .shader = shader,
+    .state = {
+        .depth = {.test = true, .compare = Context::CompareFunc::GREATER, .write = true},
+        .blend = {.enabled = false},
+        .raster = {.cull = Context::CullMode::BACK}
+    }
+});
+context.clear({.depth = 0.0f});
+```
+
+Passes also control optional viewport/scissor rectangles, depth range and
+framebuffer sRGB conversion. Explicit clears respect scissor,
+but temporarily bypass color, depth and stencil write masks. Blend settings
+and color-write masks currently apply to all color attachments. Seamless
+cubemap filtering is always enabled by Context.
+
+An omitted pass viewport covers the entire offscreen target at pass start.
+For the window framebuffer, omitting it retains the active viewport; supply
+the drawable size explicitly when presenting. `set_viewport()` changes the
+active viewport, and `get_viewport()` reports it. There is no viewport restore
+at pass end. Within a pass, attachments can change and `set_target()` can bind
+another destination. Changing attachments leaves the viewport alone;
+`set_target()` uses the new target's full size unless given an explicit viewport.
+This allows one pass to draw all cubemap faces and mip levels with an explicit
+viewport change per mip level.
+
 ## PBR rendering test
 
 Tests use FreeImage for image loading and saving (including linear floating-point
