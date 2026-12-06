@@ -349,6 +349,9 @@ cmake -S . -B build \
 cmake --build build
 ```
 
+Tests are built by default. To build only the library, configure with
+`-DBUILD_TESTING=OFF`.
+
 Run the tests with:
 
 ```sh
