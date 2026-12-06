@@ -24,7 +24,9 @@
 //! Glow version string.
 #define GLOW_VERSION "0.3.0"
 
-#if defined(_WIN32)
+#if defined(GLOW_STATIC)
+    #define GLOW_API
+#elif defined(_WIN32)
     #if defined(GLOW_BUILD)
         #define GLOW_API __declspec(dllexport)
     #else
