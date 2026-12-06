@@ -27,6 +27,30 @@
 
 namespace glow
 {
+    template <typename T>
+    auto track(std::vector<std::weak_ptr<T>>& registry, std::shared_ptr<T> resource)
+    {
+        std::erase_if(registry, [](const auto& entry) {
+            return entry.expired();
+        });
+
+        registry.push_back(resource);
+        return resource;
+    }
+
+    template <typename T>
+    void release_all(std::vector<std::weak_ptr<T>>& registry)
+    {
+        for (const auto& entry : registry)
+        {
+            if (auto resource = entry.lock())
+            {
+                resource->release();
+            }
+        }
+        registry.clear();
+    }
+
     void init(GLADloadproc resolver)
     {
         if (!gladLoadGLLoader(resolver))
@@ -59,34 +83,11 @@ namespace glow
 
     Context::~Context()
     {
-        for (const auto& wshader : shaders)
-        {
-            if (auto shader = wshader.lock())
-            {
-                shader->release();
-            }
-        }
-        for (const auto& wvertex_buffer : vertex_buffers)
-        {
-            if (auto vertex_buffer = wvertex_buffer.lock())
-            {
-                vertex_buffer->release();
-            }
-        }
-        for (const auto& wframe_buffer : frame_buffers)
-        {
-            if (auto frame_buffer = wframe_buffer.lock())
-            {
-                frame_buffer->release();
-            }
-        }
-        for (const auto& wtexture : textures)
-        {
-            if (auto texture = wtexture.lock())
-            {
-                texture->release();
-            }
-        }
+        release_all(shaders);
+        release_all(vertex_buffers);
+        release_all(frame_buffers);
+        release_all(textures);
+
         glDebugMessageCallback(nullptr, nullptr);
     }
 
@@ -167,23 +168,17 @@ namespace glow
 
     std::shared_ptr<Shader> Context::compile(Shader::Code code)
     {
-        auto shader = std::make_shared<Shader>(std::move(code));
-        shaders.push_back(shader);
-        return shader;
+        return track(shaders, std::make_shared<Shader>(code));
     }
 
     std::shared_ptr<VertexBuffer> Context::upload_vertex_buffer(const VertexBuffer::Data& data)
     {
-        auto vertex_buffer = std::make_shared<VertexBuffer>(data);
-        vertex_buffers.push_back(vertex_buffer);
-        return vertex_buffer;
+        return track(vertex_buffers, std::make_shared<VertexBuffer>(data));
     }
 
     std::shared_ptr<Texture> Context::upload_texture(const Texture::Specs& specs)
     {
-        auto texture = std::make_shared<Texture>(specs);
-        textures.push_back(texture);
-        return texture;
+        return track(textures, std::make_shared<Texture>(specs));
     }
 
     std::shared_ptr<FrameBuffer> Context::create_frame_buffer(const FrameBuffer::Specs& specs)
@@ -204,9 +199,7 @@ namespace glow
         create_texture(resolved.stencil);
         create_texture(resolved.depth_stencil);
 
-        auto frame_buffer = std::make_shared<FrameBuffer>(resolved);
-        frame_buffers.push_back(frame_buffer);
-        return frame_buffer;
+        return track(frame_buffers, std::make_shared<FrameBuffer>(resolved));
     }
 
     void set_capability(GLenum capability, bool enabled)
