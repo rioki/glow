@@ -70,7 +70,9 @@ jobs:
       shell: bash
       env:
         TOKEN: ${{ secrets.VCPKG_TOKEN }}
+        VCPKG_FORCE_SYSTEM_BINARIES: ""
       run: |
+        ./vcpkg/vcpkg fetch nuget --debug
         nuget=$(./vcpkg/vcpkg fetch nuget | tail -n 1)
 
         mono "$nuget" sources add \
