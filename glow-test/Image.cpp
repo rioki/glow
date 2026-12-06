@@ -37,7 +37,7 @@ namespace glow::test
     // Adapted from pkzo's FreeImageTexture, Copyright 2010-2026 Sean Farrell.
     thread_local std::string free_image_error;
 
-    void DLL_CALLCONV free_image_trace(FREE_IMAGE_FORMAT, const char* message)
+    void free_image_trace(FREE_IMAGE_FORMAT, const char* message)
     {
         free_image_error = message;
         std::cerr << "FreeImage: " << message << std::endl;
