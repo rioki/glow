@@ -1,154 +1,370 @@
-# OpenGL Object Wrapper
+# Glow - OpenGL Object Wrapper
 
-The OpenGL Object Wrapper implements RAII style resource management for OpenGL
-resources.
+Glow is a lightweight C++ library that simplifies working with modern OpenGL.
 
-## Implemented Wrappers
+It provides RAII resource management, type-safe interfaces and a simple
+rendering API without imposing a particular application architecture.
+Glow takes care of the OpenGL plumbing while leaving you in control of
+the rendering process.
 
-Glow provides wrappers for the following OpenGL objects:
+Glow is not a rendering engine. It does not manage windows, scenes,
+materials or assets, and does not impose a shader architecture.
 
-* [Texture](glow/Texture.h)
-* [Shader](glow/Shader.h)
-* [Vertex Buffer](glow/VertexBuffer.h)
-* [Frame Buffer](glow/FrameBuffer.h)
+![PBR rendering example](glow-test/input/pbr-garden_materials-ref.png)
 
-## Rendering
+## Features
 
-The [Context](glow/Context.h) class groups rendering into passes with a common
-target, shader, and default render state. Use `start_pass()`, `draw()`, and
-`end_pass()` to render a pass, and `clear()` for explicit buffer clears.
+- RAII management of OpenGL resources
+- GLSL shader compilation with support for file includes
+- Named, strongly typed shader uniforms and vertex attributes
+- Indexed geometry with flexible vertex formats
+- Textures, texture arrays, cubemaps and mipmaps
+- Framebuffers and render-to-texture
+- Render passes with configurable render state
+- Automatic texture unit assignment
+- Centralized OpenGL and shader diagnostics
+- Direct access to OpenGL when needed
 
-Create and make a native OpenGL 4.6 context current before constructing a Glow
-`Context`, and provide its function resolver in `Context::Specs::resolver`.
-Glow does not create windows or native contexts. Keep the native context current
-while creating, using, or releasing Glow resources, including during destruction.
-See [the common OpenGL requirements](glow/opengl.h) for direct wrapper usage.
+Glow targets OpenGL 4.6 and C++23.
 
-Resources created through `Context` are released when it is destroyed, even if
-shared pointers to their wrappers remain.
+## Getting Started
 
-See [the rendering tests](glow-test/test_context.cpp) for small API examples.
-The original [AngryCat](glow-test/input/AngryCat.png) is Glow's primary texture
-test image and an intentional part of the project's identity. Small scene
-references are maintained with [generate_references.py](glow-test/generate_references.py).
+## Getting Started
 
-## Dependencies
+Glow operates on an existing OpenGL context. It is independent of the
+windowing library and platform used to create that context.
 
-Glow requires C++23 and [OpenGL Mathematics][glm], and includes a GLAD loader.
-The tests also use SDL3, GoogleTest, and FreeImage.
+Once the native context is current, create a Glow context with the
+appropriate OpenGL function resolver.
 
-## Building
+```cpp
+#include <glow/Context.h>
 
-The primary development of glow is done with [Visual Studio 2022][vs]. 
-Dependencies are pulled with [vcpkg], folow the [Get started with vcpkg] guide
-to setup your build environment.
+auto context = glow::Context({
+    .resolver = reinterpret_cast<GLADloadproc>(SDL_GL_GetProcAddress)
+});
+```
 
-CMake is available, but mostly serves are vcpkg integration.
+Common OpenGL function resolvers include:
 
-## Using wrappers without Context
+| Windowing Library | Function Resolver |
+| --- | --- |
+| SDL2 / SDL3 | `SDL_GL_GetProcAddress` |
+| GLFW | `glfwGetProcAddress` |
+| EGL | `eglGetProcAddress` |
+| GLX (Linux/X11) | `glXGetProcAddressARB` |
+| WGL (Windows) | Custom resolver using `wglGetProcAddress` and `GetProcAddress` |
 
-Create and make a native OpenGL context current, then load entry points once
-before using the wrappers directly:
+Applications using native platform APIs or custom OpenGL loaders can
+supply their own resolver compatible with `GLADloadproc`.
+
+On Windows, a native WGL resolver must also resolve core OpenGL functions
+exported by `opengl32.dll`, as `wglGetProcAddress` alone is insufficient.
+
+The native OpenGL context must outlive the Glow context.
+
+### Compiling a Shader
+
+Shaders are written in standard GLSL. Each shader stage is supplied
+independently.
+
+```cpp
+using enum glow::Shader::Type;
+
+auto shader = context.compile({
+    {VERTEX, R"(
+        #version 460 core
+
+        in vec2 position;
+
+        void main()
+        {
+            gl_Position = vec4(position, 0, 1);
+        }
+    )"},
+    {FRAGMENT, R"(
+        #version 460 core
+
+        uniform vec4 color;
+        out vec4 output_color;
+
+        void main()
+        {
+            output_color = color;
+        }
+    )"}
+});
+```
+
+Shader source can also be loaded from files using `glow::load_glsl()`,
+which supports GLSL file includes.
+
+### Uploading Geometry
+
+Vertex attributes are identified by their GLSL names. Glow supports
+scalar, vector and matrix attributes with floating-point and integer
+storage formats.
+
+```cpp
+auto triangle = context.upload_vertex_buffer({
+    .attributes = {
+        {"position", {std::vector<glm::vec2>{
+            {-0.5f, -0.5f},
+            { 0.5f, -0.5f},
+            { 0.0f,  0.5f}
+        }}}
+    },
+    .indexes = {
+        std::vector<glm::uvec3>{{0, 1, 2}}
+    }
+});
+```
+
+There are no predefined vertex attributes. Geometry can contain any
+combination of attributes required by the vertex shader.
+
+Primitive topology can be inferred from the index type or specified
+explicitly.
+
+### Rendering
+
+Rendering is organized into passes. A pass defines the rendering
+destination, shader and default render state. Individual draw calls
+provide geometry, uniforms and textures.
+
+```cpp
+context.start_pass({
+    .shader = shader,
+    .viewport = glow::Context::Viewport{
+        .size = {800, 600}
+    }
+});
+
+context.clear({
+    .color = glm::vec4(0.1f, 0.1f, 0.1f, 1),
+    .depth = 1.0f
+});
+
+context.draw({
+    .mesh = triangle,
+    .uniforms = {
+        {"color", glm::vec4(1, 0.5f, 0, 1)}
+    }
+});
+
+context.end_pass();
+```
+
+Uniforms and textures are identified by their shader names. Glow handles
+uniform locations, texture units and vertex attribute bindings.
+
+### Textures
+
+Textures are created by specifying their dimensions, format, sampling
+parameters and optional initial pixel data.
+
+```cpp
+auto texture = context.upload_texture({
+    .size = {width, height, 1},
+    .filter = glow::Texture::Filter::LINEAR_MIPMAP,
+    .pixels = pixels
+});
+```
+
+Textures can be supplied directly to a draw call using the corresponding
+sampler uniform name.
+
+```cpp
+context.draw({
+    .mesh = mesh,
+    .textures = {
+        {"albedo", texture}
+    }
+});
+```
+
+Glow does not impose an image loading library. Pixel data can come from
+an image loader, procedural generation or any other source.
+
+### Render to Texture
+
+Framebuffers can be constructed from existing textures or texture
+specifications.
+
+```cpp
+auto target = context.create_frame_buffer({
+    .colors = {
+        {0, {glow::Texture::Specs{
+            .size = {1024, 1024, 1}
+        }}}
+    },
+    .depth = {glow::Texture::Specs{
+        .format = glow::Texture::Format::DEPTH_COMPONENT32F,
+        .size = {1024, 1024, 1}
+    }}
+});
+
+context.start_pass({
+    .target = target,
+    .shader = shader
+});
+
+context.clear({
+    .color = glm::vec4(0, 0, 0, 1),
+    .depth = 1.0f
+});
+
+context.draw({.mesh = mesh});
+
+context.end_pass();
+```
+
+The resulting color texture can be used in subsequent rendering passes.
+
+```cpp
+auto color = target->get_color_texture();
+```
+
+### Render State
+
+Depth testing, blending, rasterization, stencil testing and color write
+masks can be configured declaratively.
+
+```cpp
+context.start_pass({
+    .shader = shader,
+    .state = {
+        .depth = {
+            .test = true,
+            .write = true
+        },
+        .blend = {
+            .enabled = false
+        },
+        .raster = {
+            .cull = glow::Context::CullMode::BACK
+        }
+    }
+});
+```
+
+Individual draw calls can override the pass render state.
+
+## OpenGL Object Wrappers
+
+Glow's resource wrappers can also be used independently of the rendering
+API.
+
+| Class | Purpose |
+| --- | --- |
+| [Shader](glow/Shader.h) | GLSL shader programs and uniforms |
+| [VertexBuffer](glow/VertexBuffer.h) | Vertex attributes and indexed geometry |
+| [Texture](glow/Texture.h) | Texture storage, sampling and image binding |
+| [FrameBuffer](glow/FrameBuffer.h) | Rendering to textures |
+| [Context](glow/Context.h) | Resource management and pass-based rendering |
+
+When using the wrappers independently, initialize Glow with the OpenGL
+function resolver.
 
 ```cpp
 glow::init(resolver);
-auto texture = glow::Texture({.size = {256, 256, 1}});
+
+auto texture = glow::Texture({
+    .size = {256, 256, 1}
+});
 ```
 
-`glow::init()` is declared in `glow/Context.h`, but does not construct a Context
-or change OpenGL state. `Context` calls it automatically and then configures
-its own managed state. Native context creation and lifetime remain the caller's
-responsibility; wrappers must be destroyed while a compatible context is current.
+Resources created through a `Context` are released when the context is
+destroyed. Standalone wrappers manage their own resource lifetime.
+
+The native OpenGL context must remain valid and current while Glow
+resources are being used or destroyed.
 
 ## Diagnostics
 
-Register one library-wide callback through `glow/trace.h`:
+Glow provides a common callback for OpenGL diagnostics and shader
+compiler messages.
 
 ```cpp
-glow::set_trace_func([](GLenum source, GLenum type, GLuint id, GLenum severity, std::string_view message) {
+glow::set_trace_func([](GLenum source,
+                        GLenum type,
+                        GLuint id,
+                        GLenum severity,
+                        std::string_view message) {
     std::cerr << message << '\n';
 });
 ```
 
-Shader compile/link logs use this sink even without Context. Context installs
-an OpenGL debug callback forwarding driver messages to the same sink; there is
-no per-context trace callback. Registration can change at runtime and returns
-the previous callback. An empty callback discards diagnostics. Callbacks run
-outside the registration lock, may run on driver threads, and must synchronize
-their own mutable state. Callback exceptions are suppressed. `glow::init()`
-still only loads entry points and does not enable debug output.
+This allows Glow's diagnostics to be integrated into an application's
+existing logging infrastructure.
 
-## Render state
+## Examples
 
-`Context::Pass::state` supplies draw defaults, grouped into `depth`, `blend`,
-`raster`, and `stencil` settings, plus an RGBA `color_write` mask. A draw can
-supply a complete `state` override; the next draw without an override returns
-to the pass defaults. Use Context rather than raw OpenGL calls to change managed
-state and bindings.
+The rendering tests double as working examples of the library.
 
-```cpp
-context.start_pass({
-    .target = target,
-    .shader = shader,
-    .state = {
-        .depth = {.test = true, .compare = Context::CompareFunc::GREATER, .write = true},
-        .blend = {.enabled = false},
-        .raster = {.cull = Context::CullMode::BACK}
-    }
-});
-context.clear({.depth = 0.0f});
-```
+- [Rendering and render state](glow-test/test_context.cpp)
+- [Textures](glow-test/test_texture.cpp)
+- [Shader loading](glow-test/test_shader.cpp)
+- [Physically based rendering](glow-test/test_pbr.cpp)
 
-Passes also control optional viewport/scissor rectangles, depth range and
-framebuffer sRGB conversion. Explicit clears respect scissor,
-but temporarily bypass color, depth and stencil write masks. Blend settings
-and color-write masks currently apply to all color attachments. Seamless
-cubemap filtering is always enabled by Context.
+The PBR example demonstrates environment mapping, image-based lighting,
+irradiance maps, prefiltered environment maps, BRDF integration and
+material rendering using Glow's general-purpose API.
 
-An omitted pass viewport covers the entire offscreen target at pass start.
-For the window framebuffer, omitting it retains the active viewport; supply
-the drawable size explicitly when presenting. `set_viewport()` changes the
-active viewport, and `get_viewport()` reports it. There is no viewport restore
-at pass end. Within a pass, attachments can change and `set_target()` can bind
-another destination. Changing attachments leaves the viewport alone;
-`set_target()` uses the new target's full size unless given an explicit viewport.
-This allows one pass to draw all cubemap faces and mip levels with an explicit
-viewport change per mip level.
+Glow does not provide a built-in PBR renderer. The example demonstrates
+how more advanced rendering techniques can be implemented with the
+library.
 
-## PBR rendering test
+## Building
 
-Tests use FreeImage for image loading and saving (including linear floating-point
-EXR); SDL is used for windows and surfaces only. The vcpkg manifest pins FreeImage
-to its last available port version.
+Glow uses CMake and [vcpkg][vcpkg] for dependency management.
 
-Run the garden material test with an OpenGL 4.6 display/context available:
+### Requirements
+
+- A C++23 compiler
+- CMake 4.2 or newer
+- OpenGL 4.6
+- [GLM][glm]
+
+The test suite additionally uses SDL3, GoogleTest and FreeImage.
+The OpenGL function loader (GLAD) is included in Glow.
+
+### Build from Source
 
 ```sh
-cmake --build build/debug -j 4
-build/debug/glow-test --gtest_filter=pbr.garden_materials
+git clone https://github.com/rioki/glow.git
+cd glow
+
+cmake -S . -B build \
+    -DCMAKE_TOOLCHAIN_FILE="$VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake"
+
+cmake --build build
 ```
 
-It converts `glow-test/input/chinese_garden_1k.exr` into a cubemap, precomputes
-diffuse irradiance, GGX reflection mips and a split-sum BRDF LUT, then renders a
-10×10 leaf-covered plane and a lacquered cherry-wood sphere. Albedo maps are sRGB;
-normal and surface maps are linear. Lighting stays 32-bit float until tone mapping.
-The ground uses approximate sphere contact occlusion, not a directional shadow.
-An EXR loading failure stops the test without fallback lighting.
+Run the tests with:
 
-Output images are `glow-test/output/pbr-garden_materials.png` and
-`glow-test/output/pbr-garden-cubemap.png`. The scene is compared against
-`glow-test/input/pbr-garden_materials-ref.png`.
+```sh
+ctest --test-dir build --output-on-failure
+```
 
-The test, geometry helpers, lighting precomputation and scene rendering all live
-in `glow-test/test_pbr.cpp`. Shader inputs (including local GLSL includes) live
-in `glow-test/input/shaders/pbr/`.
+The rendering tests require a working OpenGL 4.6 environment.
+
+### CMake Integration
+
+Glow provides the CMake target `glow::glow`.
+
+```cmake
+find_package(glow CONFIG REQUIRED)
+target_link_libraries(my_application PRIVATE glow::glow)
+```
+
+Glow can also be incorporated directly into a CMake project using
+`add_subdirectory()`.
 
 ## License
 
-The glow libary is provided under the MIT license, see [LICENSE.txt](LICENSE.txt)
-for details.
+Glow is distributed under the MIT license.
+See [LICENSE.txt](LICENSE.txt) for details.
 
 [glm]: https://glm.g-truc.net
 [vcpkg]: https://github.com/microsoft/vcpkg
-[vs]: https://visualstudio.microsoft.com/vs/
-[Get started with vcpkg]: https://vcpkg.io/en/getting-started.html
