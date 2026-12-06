@@ -92,6 +92,8 @@ jobs:
 
     - name: Build
       uses: lukka/run-cmake@v10
+      env:
+        VCPKG_FORCE_SYSTEM_BINARIES: ""
       with:
         configurePreset: ${{ matrix.configuration }}
         buildPreset: ${{ matrix.configuration }}
