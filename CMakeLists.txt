@@ -4,6 +4,8 @@ project(glow VERSION 0.3.0 LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
+option(BUILD_SHARED_LIBS "Build shared libraries" ON)
+
 find_package(glm CONFIG REQUIRED)
 find_package(glad CONFIG REQUIRED)
 
@@ -21,7 +23,7 @@ set(GLOW_HEADERS
     glow/opengl.h
 )
 
-add_library(glow SHARED
+add_library(glow
     glow/FrameBuffer.cpp
     glow/Shader.cpp
     glow/Texture.cpp
@@ -36,6 +38,10 @@ target_include_directories(glow PUBLIC
     $<INSTALL_INTERFACE:include>
 )
 target_compile_definitions(glow PRIVATE GLOW_BUILD)
+get_target_property(GLOW_LIBRARY_TYPE glow TYPE)
+if(GLOW_LIBRARY_TYPE STREQUAL "STATIC_LIBRARY")
+    target_compile_definitions(glow PUBLIC GLOW_STATIC)
+endif()
 target_link_libraries(glow PUBLIC glm::glm glad::glad)
 set_target_properties(glow PROPERTIES PUBLIC_HEADER "${GLOW_HEADERS}")
 

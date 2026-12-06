@@ -335,7 +335,7 @@ Glow uses CMake and [vcpkg][vcpkg] for dependency management.
 - [GLM][glm]
 
 The test suite additionally uses SDL3, GoogleTest and FreeImage.
-The OpenGL function loader (GLAD) is included in Glow.
+The OpenGL function loader is provided by vcpkg's `glad[gl-api-46]` package.
 
 ### Build from Source
 
@@ -351,6 +351,11 @@ cmake --build build
 
 Tests are built by default. To build only the library, configure with
 `-DBUILD_TESTING=OFF`.
+
+Glow builds as a shared library by default. To build a static library,
+configure with `-DBUILD_SHARED_LIBS=OFF`. The `glow::glow` target automatically
+propagates the required `GLOW_STATIC` definition to consumers of a static build.
+When linking a static build without CMake, define `GLOW_STATIC` yourself.
 
 Run the tests with:
 
