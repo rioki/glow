@@ -32,4 +32,4 @@
 //! instead call gladLoadGLLoader(). Glow does not create or make a native
 //! OpenGL context current.
 
-#include "glad.h"
+#include <glad/glad.h>
