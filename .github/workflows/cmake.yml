@@ -8,62 +8,80 @@ on:
 
 permissions:
   contents: read
+  packages: write
 
 jobs:
-  check:
-    runs-on: ubuntu-latest
-    steps:
-    - name: Checkout
-      uses: actions/checkout@v4
-    - name: Check CMake
-      uses: actions/github-script@v7
-      with:
-        script: |
-          let path = require('path');
-          let fs = require('fs').promises;
-          let patterns = ['**/glow/*.cpp', '**/glow/*.h'];
-          let globber = await glob.create(patterns.join('\n'));
-          let cmakeContents = await fs.readFile('CMakeLists.txt', 'utf-8');
-          for await (let file of globber.globGenerator()) {
-            let basename = path.basename(file);
-            if (cmakeContents.search(basename) == -1) {
-              core.setFailed(`${basename} is missing in CMakeLists.txt`);
-            }
-          }
   build:
-    needs: check
     strategy:
+      fail-fast: false
       matrix:
-        triplet: [x86-windows, x64-windows, x64-linux, x64-macos]
+        triplet: [x86-windows, x64-windows, x64-linux]
+        configuration: [debug, release]
         include:
           - triplet: x86-windows
             system: windows-latest
           - triplet: x64-windows
             system: windows-latest
           - triplet: x64-linux
-            system: ubuntu-latest
-          - triplet: x64-macos
-            system: macos-latest
+            system: ubuntu-24.04
     runs-on: ${{ matrix.system }}
     env:
       VCPKG_DEFAULT_TRIPLET: ${{ matrix.triplet }}
+      VCPKG_BINARY_SOURCES: "clear;nuget,https://nuget.pkg.github.com/rioki/index.json,readwrite"
+      FEED_URL: https://nuget.pkg.github.com/rioki/index.json
+      USERNAME: rioki
     steps:
-    - name: Checkout
-      uses: actions/checkout@v3
-    - name: Install Linux system deps (glew)
+    - name: Install Linux system dependencies
       if: runner.os == 'Linux'
       run: |
         sudo apt-get update
-        sudo apt-get install -y --no-install-recommends \
-          libxmu-dev libxi-dev libgl-dev
+        sudo apt-get install -y --no-install-recommends autoconf autoconf-archive automake libtool libxmu-dev libxi-dev libgl-dev mono-complete \
+          libxcursor-dev libxrandr-dev libxinerama-dev libxfixes-dev libxss-dev libxtst-dev
+    - name: Checkout
+      uses: actions/checkout@v3
+
     - name: Install CMake
       uses: lukka/get-cmake@latest
+
     - name: Restore from cache and install vcpkg
-      uses: lukka/run-vcpkg@v10
-      with:
-        vcpkgGitCommitId: e7d7451462697d77ef319ddf2da8ff7320a82662
+      uses: lukka/run-vcpkg@v11
+
+    - name: Configure NuGet cache (Windows)
+      if: runner.os == 'Windows'
+      shell: pwsh
+      env:
+        TOKEN: ${{ secrets.VCPKG_TOKEN }}
+      run: |
+        $nuget = ./vcpkg/vcpkg.exe fetch nuget | Select-Object -Last 1
+
+        & $nuget sources add `
+          -Name GitHubPackages `
+          -Source "$env:FEED_URL" `
+          -UserName "$env:USERNAME" `
+          -Password "$env:TOKEN" `
+          -StorePasswordInClearText
+
+        & $nuget setapikey "$env:TOKEN" -Source "$env:FEED_URL"
+
+    - name: Configure NuGet cache (Unix)
+      if: runner.os != 'Windows'
+      shell: bash
+      env:
+        TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      run: |
+        nuget=$(./vcpkg/vcpkg fetch nuget | tail -n 1)
+
+        mono "$nuget" sources add \
+          -Name GitHubPackages \
+          -Source "$FEED_URL" \
+          -UserName "$USERNAME" \
+          -Password "$TOKEN" \
+          -StorePasswordInClearText
+
+        mono "$nuget" setapikey "$TOKEN" -Source "$FEED_URL"
+
     - name: Build
       uses: lukka/run-cmake@v10
       with:
-        configurePreset: 'ninja'
-        buildPreset: 'ninja'
+        configurePreset: ${{ matrix.configuration }}
+        buildPreset: ${{ matrix.configuration }}

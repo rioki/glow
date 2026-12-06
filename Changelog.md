@@ -7,13 +7,64 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-06
+
+This release modernizes Glow around OpenGL 4.6 and introduces a
+pass-based rendering API. All resource wrappers have been reworked.
+This release contains breaking API changes.
+
+### Added
+
+- Added Context for resource management and pass-based rendering.
+- Added declarative render state configuration, including depth testing,
+  blending, rasterization, stencil testing and color write masks.
+- Added per-draw render state overrides and automatic texture unit assignment.
+- Added viewport, scissor and framebuffer sRGB configuration.
+- Added support for all six GLSL shader stages.
+- Added GLSL source loading with recursive file includes and source location
+  tracking.
+- Added double-precision and non-square matrix shader uniforms.
+- Added integer and matrix vertex attributes, including normalized integer
+  conversion.
+- Added multiple index sets, additional primitive topologies and support
+  for 8-, 16- and 32-bit indices.
+- Added cubemap textures, explicit mipmap uploads and anisotropic filtering.
+- Added sized texture formats, including integer, floating-point, sRGB
+  and depth/stencil formats.
+- Added multiple framebuffer attachments and rendering to individual
+  cubemap faces, mip levels and 3D texture slices.
+- Added centralized diagnostics for OpenGL debug messages and shader
+  compilation and linking.
+- Added optional OpenGL object labels and render pass debug groups.
+- Added automated unit tests and image-based rendering regression tests.
+- Added a physically based rendering example demonstrating image-based
+  lighting and multi-pass rendering.
+
+### Changed
+
+- Raised the minimum requirements to C++23 and OpenGL 4.6.
+- Replaced GLEW with an integrated GLAD loader.
+- Reworked resource wrappers to use OpenGL direct state access (DSA).
+- Reworked resource creation around declarative specifications.
+- Reworked shader compilation to accept independent GLSL stage sources.
+- Shader uniforms can now be updated without binding the shader.
+- Reworked texture allocation to use immutable storage.
+- Modernized the CMake build and vcpkg dependency management.
+- Renamed the CMake package to `glow` and the exported target to `glow::glow`.
+- Reworked the API documentation and README.
+
 ### Fixed
 
-- fixed compile issue for missing <iostream> non windows targets.
+- Fixed compilation issues on non-Windows platforms.
 
 ### Removed
 
-- removes Pipeline and Parameters.
+- Removed Pipeline and Parameters in favor of the Context rendering API.
+- Removed the combined GLSL source format with implicit shader stage defines.
+- Removed legacy texture allocation and modification interfaces.
+- Removed legacy OpenGL error utilities in favor of centralized diagnostics.
+- Removed the umbrella header `glow/glow.h`.
+- Removed dedicated Visual Studio project and solution files in favor of CMake.
 
 ## [0.2.1] - 2022-10-06
 
@@ -50,7 +101,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - added the FrameBuffer wrapper
 - added GL error utilities clear_errors, get_error
 
-[Unreleased]: https://github.com/rioki/glow/compare/v0.2.1...master
+[Unreleased]: https://github.com/rioki/glow/compare/v0.3.0...master
+[0.3.0]: https://github.com/rioki/glow/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/rioki/glow/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/rioki/glow/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/rioki/glow/commits/v0.1.0

@@ -1,9 +1,27 @@
 {
-    "name": "rioki-glow",
-    "version": "0.2.1",
-    "builtin-baseline": "e2667a41fc2fc578474e9521d7eb90b769569c83",
+    "name": "glow",
+    "version": "0.3.0",
+    "license": "MIT",
+    "builtin-baseline": "ed403b337098c6dab8fbdf4dfdba9ec89612eb27",
     "dependencies": [
         "glm",
-        "glew"
+        "tinyformat",
+        "freeimage",
+        "gtest",
+        {
+            "name": "sdl3",
+            "default-features": false,
+            "features": [
+            { "name": "alsa", "platform": "linux" },
+            { "name": "x11", "platform": "linux" }
+            ]
+        }
+    ],
+    "overrides": [
+        {
+            "name": "freeimage",
+            "version": "3.18.0",
+            "port-version": 27
+        }
     ]
 }

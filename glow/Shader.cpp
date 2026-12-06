@@ -19,192 +19,674 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 // THE SOFTWARE.
 
-#include "pch.h"
 #include "Shader.h"
-#include "util.h"
 
-using namespace std::string_view_literals;
+#include <cassert>
+#include <fstream>
+#include <sstream>
+#include <stdexcept>
+#include <utility>
+
+#include <glm/gtc/type_ptr.hpp>
+
+#include "trace.h"
 
 namespace glow
 {
-    constexpr auto CODE_PREFIX =
-        "#version 430\n"
-        "#define GLOW_VERSION 20\n"; // 0.2.0
-
-    constexpr auto VERTEX_PREFIX =
-        "#define GLOW_VERTEX\n";
-
-    constexpr auto FRAGMENT_PREFIX =
-        "#define GLOW_FRAGMENT\n";
-
-    Shader::Shader(const std::string& c)
-    : code(c)
+    std::string load_glsl_source(const std::filesystem::path& file, unsigned int source_id, std::map<unsigned int, std::filesystem::path>& source_files)
     {
-        compile();
+        auto stream = std::ifstream(file);
+        if (!stream)
+        {
+            throw std::runtime_error("Failed to open shader " + file.string());
+        }
+
+        auto result = std::ostringstream();
+        auto line   = std::string();
+        auto line_number = 0u;
+        while (std::getline(stream, line))
+        {
+            ++line_number;
+            if (line.starts_with("#include \""))
+            {
+                const auto end = line.find('"', 10);
+                const auto include_file = file.parent_path() / line.substr(10, end - 10);
+                const auto include_id = static_cast<unsigned int>(source_files.size());
+                source_files.emplace(include_id, include_file);
+
+                result << "#line 1 " << include_id << '\n';
+                result << load_glsl_source(include_file, include_id, source_files);
+                result << "#line " << line_number + 1 << ' ' << source_id << '\n';
+            }
+            else
+            {
+                result << line << '\n';
+            }
+        }
+        return result.str();
     }
+
+    std::string load_glsl(const std::filesystem::path& file)
+    {
+        auto source_files = std::map<unsigned int, std::filesystem::path>();
+        return load_glsl(file, source_files);
+    }
+
+    std::string load_glsl(const std::filesystem::path& file, std::map<unsigned int, std::filesystem::path>& source_files)
+    {
+        source_files = {{0, file}};
+        return load_glsl_source(file, 0, source_files);
+    }
+
+    std::string get_shader_log(GLuint shader)
+    {
+        auto length = GLint{0};
+        glGetShaderiv(shader, GL_INFO_LOG_LENGTH, &length);
+
+        if (length > 0)
+        {
+            auto log = std::string(length, '\0');
+            auto written = GLsizei{0};
+            glGetShaderInfoLog(shader, length, &written, log.data());
+            log.resize(written);
+            return log;
+        }
+        return {};
+    }
+
+    std::string get_program_log(GLuint program)
+    {
+        auto length = GLint{0};
+        glGetProgramiv(program, GL_INFO_LOG_LENGTH, &length);
+
+        if (length > 0)
+        {
+            auto log = std::string(length, '\0');
+            auto written = GLsizei{0};
+            glGetProgramInfoLog(program, length, &written, log.data());
+            log.resize(written);
+            return log;
+        }
+        return {};
+    }
+
+    class ShaderStage
+    {
+    public:
+        ShaderStage() = default;
+
+        ShaderStage(Shader::Type type)
+        {
+            handle = glCreateShader(std::to_underlying(type));
+        }
+
+        ShaderStage(ShaderStage&& rhs) noexcept
+        : handle(std::exchange(rhs.handle, 0u)) {}
+
+        ~ShaderStage()
+        {
+            if (handle != 0u)
+            {
+                glDeleteShader(handle);
+            }
+        }
+
+        ShaderStage& operator = (ShaderStage&& rhs) noexcept
+        {
+            if (this != &rhs)
+            {
+                if (handle != 0u)
+                {
+                    glDeleteShader(handle);
+                }
+                handle = std::exchange(rhs.handle, 0u);
+            }
+            return *this;
+        }
+
+        operator GLuint () const
+        {
+            return handle;
+        }
+
+        bool compile(const std::vector<const char*>& code)
+        {
+            glShaderSource(handle, static_cast<GLsizei>(code.size()), code.data(), nullptr);
+            glCompileShader(handle);
+
+            auto success = GLint{0};
+            glGetShaderiv(handle, GL_COMPILE_STATUS, &success);
+            const auto info_log = get_shader_log(handle);
+            if (info_log.empty() == false)
+            {
+                const GLenum source   = GL_DEBUG_SOURCE_SHADER_COMPILER;
+                const GLenum type     = success ? GL_DEBUG_TYPE_OTHER : GL_DEBUG_TYPE_ERROR;
+                const GLuint id       = handle;
+                const GLenum severity = success ? GL_DEBUG_SEVERITY_MEDIUM : GL_DEBUG_SEVERITY_HIGH;
+                trace(source, type, id, severity, info_log);
+            }
+
+            return success;
+        }
+
+        GLuint release()
+        {
+            auto t = handle;
+            handle = 0u;
+            return t;
+        }
+
+    private:
+        GLuint handle = 0u;
+
+        ShaderStage(const ShaderStage&) = delete;
+        ShaderStage& operator = (const ShaderStage&) = delete;
+    };
+
+    class ShaderProgram
+    {
+    public:
+        ShaderProgram()
+        {
+            handle = glCreateProgram();
+        }
+
+        ShaderProgram(ShaderProgram&& rhs) noexcept
+        : handle(std::exchange(rhs.handle, 0u)) {}
+
+        ~ShaderProgram()
+        {
+            if (handle != 0u)
+            {
+                glDeleteProgram(handle);
+            }
+        }
+
+        ShaderProgram& operator = (ShaderProgram&& rhs) noexcept
+        {
+            if (this != &rhs)
+            {
+                if (handle != 0u)
+                {
+                    glDeleteProgram(handle);
+                }
+                handle = std::exchange(rhs.handle, 0u);
+            }
+            return *this;
+        }
+
+        bool link(const std::vector<ShaderStage>& stages)
+        {
+            for (const auto& stage : stages)
+            {
+                glAttachShader(handle, stage);
+            }
+
+            glLinkProgram(handle);
+
+            auto success = GLint{0};
+            glGetProgramiv(handle, GL_LINK_STATUS, &success);
+            const auto info_log = get_program_log(handle);
+            if (info_log.empty() == false)
+            {
+                const GLenum source   = GL_DEBUG_SOURCE_SHADER_COMPILER;
+                const GLenum type     = success ? GL_DEBUG_TYPE_OTHER : GL_DEBUG_TYPE_ERROR;
+                const GLuint id       = handle;
+                const GLenum severity = success ? GL_DEBUG_SEVERITY_MEDIUM : GL_DEBUG_SEVERITY_HIGH;
+                trace(source, type, id, severity, info_log);
+            }
+
+            for (const auto& stage : stages)
+            {
+                glDetachShader(handle, stage);
+            }
+
+            return success;
+        }
+
+        GLuint release()
+        {
+            auto t = handle;
+            handle = 0u;
+            return t;
+        }
+
+    private:
+        GLuint handle = 0u;
+
+        ShaderProgram(const ShaderProgram&) = delete;
+        ShaderProgram& operator = (const ShaderProgram&) = delete;
+    };
+
+    GLuint compile(const Shader::Code& code)
+    {
+        auto stages = std::vector<ShaderStage>();
+        stages.reserve(code.size());
+
+        for (const auto& [type, source] : code)
+        {
+            auto stage = ShaderStage(type);
+            auto s = stage.compile({source.data()});
+            if (s)
+            {
+                stages.push_back(std::move(stage));
+            }
+            else
+            {
+                throw std::runtime_error("Failed to compile shader");
+            }
+        }
+
+        auto program = ShaderProgram();
+        auto s = program.link(stages);
+
+        if (s)
+        {
+            return program.release();
+        }
+        else
+        {
+            throw std::runtime_error("Failed to link shader");
+        }
+    }
+
+    Shader::Shader(const Code& code)
+    : handle(compile(code)) {}
 
     Shader::~Shader()
     {
-        if (program_id != 0)
-        {
-            glDeleteProgram(program_id);
-            program_id = 0;
-            GLOW_CHECK_GLERROR();
-        }
+        release();
     }
 
-    void Shader::set_code(const std::string& value) noexcept
+    Shader::Shader(Shader&& other) noexcept
+    : handle(std::exchange(other.handle, 0u)),
+      uniform_locations(std::move(other.uniform_locations)),
+      attribute_locations(std::move(other.attribute_locations)) {}
+
+    Shader& Shader::operator = (Shader&& other) noexcept
     {
-        code = value;
-    }
-
-    const std::string& Shader::get_code() const noexcept
-    {
-        return code;
-    }
-
-    void Shader::compile()
-    {
-        GLOW_ASSERT(program_id == 0);
-
-        auto status = 0;
-        auto logstr = std::array<char, 256>();
-
-        auto vbuff = std::array<const char*, 3>{CODE_PREFIX, VERTEX_PREFIX, code.data()};
-
-        unsigned int vertex_id = glCreateShader(GL_VERTEX_SHADER);
-        glShaderSource(vertex_id, static_cast<GLsizei>(vbuff.size()), vbuff.data(), NULL);
-        glCompileShader(vertex_id);
-
-        glGetShaderInfoLog(vertex_id, static_cast<GLsizei>(logstr.size()), NULL, logstr.data());
-
-        glGetShaderiv(vertex_id, GL_COMPILE_STATUS, &status);
-        if (!status)
+        if (this != &other)
         {
-            glDeleteShader(vertex_id);
-            throw std::runtime_error(logstr.data());
+            release();
+            handle              = std::exchange(other.handle, 0u);
+            uniform_locations   = std::move(other.uniform_locations);
+            attribute_locations = std::move(other.attribute_locations);
         }
-
-        GLOW_CHECK_GLERROR();
-
-        auto fbuff = std::array<const char*, 3>{CODE_PREFIX, FRAGMENT_PREFIX, code.data()};
-
-        unsigned int fragment_id = glCreateShader(GL_FRAGMENT_SHADER);
-        glShaderSource(fragment_id,  static_cast<GLsizei>(fbuff.size()), fbuff.data(), NULL);
-        glCompileShader(fragment_id);
-
-        glGetShaderInfoLog(fragment_id, static_cast<GLsizei>(logstr.size()), NULL, logstr.data());
-
-        glGetShaderiv(fragment_id, GL_COMPILE_STATUS, &status);
-        if (!status)
-        {
-            glDeleteShader(vertex_id);
-            glDeleteShader(fragment_id);
-            throw std::runtime_error(logstr.data());
-        }
-
-        GLOW_CHECK_GLERROR();
-
-        program_id = glCreateProgram();
-        glAttachShader(program_id, vertex_id);
-        assert(glGetError() == GL_NO_ERROR);
-        glAttachShader(program_id, fragment_id);
-        assert(glGetError() == GL_NO_ERROR);
-        glLinkProgram(program_id);
-
-        glGetShaderInfoLog(vertex_id,  static_cast<GLsizei>(logstr.size()), NULL, logstr.data());
-
-        glGetProgramiv(program_id, GL_LINK_STATUS, &status);
-        if (!status)
-        {
-            glDeleteShader(vertex_id);
-            glDeleteShader(fragment_id);
-            glDeleteProgram(program_id);
-            throw std::runtime_error(logstr.data());
-        }
-
-        // NOTE: glDeleteShader() actually does not delete the shader, it only
-        // flags the shader for deletion. The shaders will be deleted when
-        // the program gets deleted.
-        glDeleteShader(vertex_id);
-        glDeleteShader(fragment_id);
-
-        GLOW_CHECK_GLERROR();
+        return *this;
     }
 
     void Shader::bind() noexcept
     {
-        GLOW_ASSERT(program_id != 0);
-        glUseProgram(program_id);
-        GLOW_CHECK_GLERROR();
+        assert(handle != 0u);
+        glUseProgram(handle);
     }
 
-    void Shader::unbind() noexcept
+    void Shader::set_uniform(const std::string& id, const bool value)
     {
-        glUseProgram(0);
-        GLOW_CHECK_GLERROR();
-    }
-
-    void Shader::set_uniform(const std::string_view id, const UniformValue& value) noexcept
-    {
-        GLOW_ASSERT(program_id != 0);
-        if (int location = glGetUniformLocation(program_id, id.data()); location != -1)
+        auto loc = get_uniform_location(id);
+        if (loc != -1)
         {
-            std::visit(overloaded {
-            [&] (bool v)         { glUniform1i(location, v); },
-            [&] (int v)          { glUniform1i(location, v); },
-            [&] (uint v)         { glUniform1i(location, v); },
-            [&] (float v)        { glUniform1f(location, v); },
-            [&] (const ivec2& v) { glUniform2i(location, v.x, v.y); },
-            [&] (const uvec2& v) { glUniform2i(location, v.x, v.y); },
-            [&] (const vec2& v)  { glUniform2f(location, v.x, v.y); },
-            [&] (const ivec3& v) { glUniform3i(location, v.x, v.y, v.z); },
-            [&] (const uvec3& v) { glUniform3i(location, v.x, v.y, v.z); },
-            [&] (const vec3& v)  { glUniform3f(location, v.x, v.y, v.z); },
-            [&] (const ivec4& v) { glUniform4i(location, v.x, v.y, v.z, v.w); },
-            [&] (const uvec4& v) { glUniform4i(location, v.x, v.y, v.z, v.w); },
-            [&] (const vec4& v)  { glUniform4f(location, v.x, v.y, v.z, v.w); },
-            [&] (const mat2& v)  { glUniformMatrix2fv(location, 1u, GL_FALSE, glm::value_ptr(v)); },
-            [&] (const mat3& v)  { glUniformMatrix3fv(location, 1u, GL_FALSE, glm::value_ptr(v)); },
-            [&] (const mat4& v)  { glUniformMatrix4fv(location, 1u, GL_FALSE, glm::value_ptr(v)); }
-            }, value);
+            glProgramUniform1i(handle, loc, value);
         }
     }
 
-    void Shader::set_uniform(const std::string_view name, Texture& texture) noexcept
+    void Shader::set_uniform(const std::string& id, const GLint value)
     {
-        auto slot = get_texture_slot(name);
-        texture.bind(slot);
-        set_uniform(name, slot);
+        auto loc = get_uniform_location(id);
+        if (loc != -1)
+        {
+            glProgramUniform1i(handle, loc, value);
+        }
     }
 
-    uint Shader::get_texture_slot(const std::string_view name) noexcept
+    void Shader::set_uniform(const std::string& id, const GLuint value)
     {
-        if (auto i = texture_slots.find(name); i != end(texture_slots))
+        auto loc = get_uniform_location(id);
+        if (loc != -1)
         {
-            return std::get<uint>(*i);
+            glProgramUniform1ui(handle, loc, value);
+        }
+    }
+
+    void Shader::set_uniform(const std::string& id, const float value)
+    {
+        auto loc = get_uniform_location(id);
+        if (loc != -1)
+        {
+            glProgramUniform1f(handle, loc, value);
+        }
+    }
+
+    void Shader::set_uniform(const std::string& id, const double value)
+    {
+        auto loc = get_uniform_location(id);
+        if (loc != -1)
+        {
+            glProgramUniform1d(handle, loc, value);
+        }
+    }
+
+    void Shader::set_uniform(const std::string& id, const glm::ivec2& value)
+    {
+        auto loc = get_uniform_location(id);
+        if (loc != -1)
+        {
+            glProgramUniform2i(handle, loc, value.x, value.y);
+        }
+    }
+
+    void Shader::set_uniform(const std::string& id, const glm::ivec3& value)
+    {
+        auto loc = get_uniform_location(id);
+        if (loc != -1)
+        {
+            glProgramUniform3i(handle, loc, value.x, value.y, value.z);
+        }
+    }
+
+    void Shader::set_uniform(const std::string& id, const glm::ivec4& value)
+    {
+        auto loc = get_uniform_location(id);
+        if (loc != -1)
+        {
+            glProgramUniform4i(handle, loc, value.x, value.y, value.z, value.w);
+        }
+    }
+
+    void Shader::set_uniform(const std::string& id, const glm::uvec2& value)
+    {
+        auto loc = get_uniform_location(id);
+        if (loc != -1)
+        {
+            glProgramUniform2ui(handle, loc, value.x, value.y);
+        }
+    }
+
+    void Shader::set_uniform(const std::string& id, const glm::uvec3& value)
+    {
+        auto loc = get_uniform_location(id);
+        if (loc != -1)
+        {
+            glProgramUniform3ui(handle, loc, value.x, value.y, value.z);
+        }
+    }
+
+    void Shader::set_uniform(const std::string& id, const glm::uvec4& value)
+    {
+        auto loc = get_uniform_location(id);
+        if (loc != -1)
+        {
+            glProgramUniform4ui(handle, loc, value.x, value.y, value.z, value.w);
+        }
+    }
+
+    void Shader::set_uniform(const std::string& id, const glm::vec2& value)
+    {
+        auto loc = get_uniform_location(id);
+        if (loc != -1)
+        {
+            glProgramUniform2f(handle, loc, value.x, value.y);
+        }
+    }
+
+    void Shader::set_uniform(const std::string& id, const glm::vec3& value)
+    {
+        auto loc = get_uniform_location(id);
+        if (loc != -1)
+        {
+            glProgramUniform3f(handle, loc, value.x, value.y, value.z);
+        }
+    }
+
+    void Shader::set_uniform(const std::string& id, const glm::vec4& value)
+    {
+        auto loc = get_uniform_location(id);
+        if (loc != -1)
+        {
+            glProgramUniform4f(handle, loc, value.x, value.y, value.z, value.w);
+        }
+    }
+
+    void Shader::set_uniform(const std::string& id, const glm::dvec2& value)
+    {
+        auto loc = get_uniform_location(id);
+        if (loc != -1)
+        {
+            glProgramUniform2d(handle, loc, value.x, value.y);
+        }
+    }
+
+    void Shader::set_uniform(const std::string& id, const glm::dvec3& value)
+    {
+        auto loc = get_uniform_location(id);
+        if (loc != -1)
+        {
+            glProgramUniform3d(handle, loc, value.x, value.y, value.z);
+        }
+    }
+
+    void Shader::set_uniform(const std::string& id, const glm::dvec4& value)
+    {
+        auto loc = get_uniform_location(id);
+        if (loc != -1)
+        {
+            glProgramUniform4d(handle, loc, value.x, value.y, value.z, value.w);
+        }
+    }
+
+    void Shader::set_uniform(const std::string& id, const glm::mat2& value)
+    {
+        auto loc = get_uniform_location(id);
+        if (loc != -1)
+        {
+            glProgramUniformMatrix2fv(handle, loc, 1u, GL_FALSE, glm::value_ptr(value));
+        }
+    }
+
+    void Shader::set_uniform(const std::string& id, const glm::mat3& value)
+    {
+        auto loc = get_uniform_location(id);
+        if (loc != -1)
+        {
+            glProgramUniformMatrix3fv(handle, loc, 1u, GL_FALSE, glm::value_ptr(value));
+        }
+    }
+
+    void Shader::set_uniform(const std::string& id, const glm::mat4& value)
+    {
+        auto loc = get_uniform_location(id);
+        if (loc != -1)
+        {
+            glProgramUniformMatrix4fv(handle, loc, 1u, GL_FALSE, glm::value_ptr(value));
+        }
+    }
+
+    void Shader::set_uniform(const std::string& id, const glm::mat2x3& value)
+    {
+        auto loc = get_uniform_location(id);
+        if (loc != -1)
+        {
+            glProgramUniformMatrix2x3fv(handle, loc, 1u, GL_FALSE, glm::value_ptr(value));
+        }
+    }
+
+    void Shader::set_uniform(const std::string& id, const glm::mat2x4& value)
+    {
+        auto loc = get_uniform_location(id);
+        if (loc != -1)
+        {
+            glProgramUniformMatrix2x4fv(handle, loc, 1u, GL_FALSE, glm::value_ptr(value));
+        }
+    }
+
+    void Shader::set_uniform(const std::string& id, const glm::mat3x2& value)
+    {
+        auto loc = get_uniform_location(id);
+        if (loc != -1)
+        {
+            glProgramUniformMatrix3x2fv(handle, loc, 1u, GL_FALSE, glm::value_ptr(value));
+        }
+    }
+
+    void Shader::set_uniform(const std::string& id, const glm::mat3x4& value)
+    {
+        auto loc = get_uniform_location(id);
+        if (loc != -1)
+        {
+            glProgramUniformMatrix3x4fv(handle, loc, 1u, GL_FALSE, glm::value_ptr(value));
+        }
+    }
+
+    void Shader::set_uniform(const std::string& id, const glm::mat4x2& value)
+    {
+        auto loc = get_uniform_location(id);
+        if (loc != -1)
+        {
+            glProgramUniformMatrix4x2fv(handle, loc, 1u, GL_FALSE, glm::value_ptr(value));
+        }
+    }
+
+    void Shader::set_uniform(const std::string& id, const glm::mat4x3& value)
+    {
+        auto loc = get_uniform_location(id);
+        if (loc != -1)
+        {
+            glProgramUniformMatrix4x3fv(handle, loc, 1u, GL_FALSE, glm::value_ptr(value));
+        }
+    }
+
+    void Shader::set_uniform(const std::string& id, const glm::dmat2& value)
+    {
+        auto loc = get_uniform_location(id);
+        if (loc != -1)
+        {
+            glProgramUniformMatrix2dv(handle, loc, 1u, GL_FALSE, glm::value_ptr(value));
+        }
+    }
+
+    void Shader::set_uniform(const std::string& id, const glm::dmat3& value)
+    {
+        auto loc = get_uniform_location(id);
+        if (loc != -1)
+        {
+            glProgramUniformMatrix3dv(handle, loc, 1u, GL_FALSE, glm::value_ptr(value));
+        }
+    }
+
+    void Shader::set_uniform(const std::string& id, const glm::dmat4& value)
+    {
+        auto loc = get_uniform_location(id);
+        if (loc != -1)
+        {
+            glProgramUniformMatrix4dv(handle, loc, 1u, GL_FALSE, glm::value_ptr(value));
+        }
+    }
+
+    void Shader::set_uniform(const std::string& id, const glm::dmat2x3& value)
+    {
+        auto loc = get_uniform_location(id);
+        if (loc != -1)
+        {
+            glProgramUniformMatrix2x3dv(handle, loc, 1u, GL_FALSE, glm::value_ptr(value));
+        }
+    }
+
+    void Shader::set_uniform(const std::string& id, const glm::dmat2x4& value)
+    {
+        auto loc = get_uniform_location(id);
+        if (loc != -1)
+        {
+            glProgramUniformMatrix2x4dv(handle, loc, 1u, GL_FALSE, glm::value_ptr(value));
+        }
+    }
+
+    void Shader::set_uniform(const std::string& id, const glm::dmat3x2& value)
+    {
+        auto loc = get_uniform_location(id);
+        if (loc != -1)
+        {
+            glProgramUniformMatrix3x2dv(handle, loc, 1u, GL_FALSE, glm::value_ptr(value));
+        }
+    }
+
+    void Shader::set_uniform(const std::string& id, const glm::dmat3x4& value)
+    {
+        auto loc = get_uniform_location(id);
+        if (loc != -1)
+        {
+            glProgramUniformMatrix3x4dv(handle, loc, 1u, GL_FALSE, glm::value_ptr(value));
+        }
+    }
+
+    void Shader::set_uniform(const std::string& id, const glm::dmat4x2& value)
+    {
+        auto loc = get_uniform_location(id);
+        if (loc != -1)
+        {
+            glProgramUniformMatrix4x2dv(handle, loc, 1u, GL_FALSE, glm::value_ptr(value));
+        }
+    }
+
+    void Shader::set_uniform(const std::string& id, const glm::dmat4x3& value)
+    {
+        auto loc = get_uniform_location(id);
+        if (loc != -1)
+        {
+            glProgramUniformMatrix4x3dv(handle, loc, 1u, GL_FALSE, glm::value_ptr(value));
+        }
+    }
+
+    void Shader::set_uniform(const std::string& id, const Value& value)
+    {
+        std::visit([this, &id](const auto& v) { set_uniform(id, v); }, value);
+    }
+
+    void Shader::set_sampler(const std::string& id, const GLuint unit)
+    {
+        auto loc = get_uniform_location(id);
+        if (loc != -1)
+        {
+            glProgramUniform1i(handle, loc, static_cast<GLint>(unit));
+        }
+    }
+
+    int Shader::get_uniform_location(const std::string& id)
+    {
+        assert(handle != 0u);
+        auto it = uniform_locations.find(id);
+        if (it != uniform_locations.end())
+        {
+            return it->second;
         }
 
-        auto slot = last_texture_slot;
-        texture_slots[std::string{name}] = slot;
-        last_texture_slot++;
-
-        return slot;
+        auto location = glGetUniformLocation(handle, id.c_str());
+        uniform_locations.emplace(id, location);
+        return location;
     }
 
-    int Shader::get_attribute(const std::string_view name) noexcept
+    int Shader::get_attribute_location(const std::string& id)
     {
-        GLOW_ASSERT(program_id != 0);
-        auto id = glGetAttribLocation(program_id, name.data());
-        GLOW_CHECK_GLERROR();
-        return id;
+        assert(handle != 0u);
+        auto it = attribute_locations.find(id);
+        if (it != attribute_locations.end())
+        {
+            return it->second;
+        }
+
+        auto location = glGetAttribLocation(handle, id.c_str());
+        attribute_locations.emplace(id, location);
+        return location;
     }
 
-    void Shader::bind_output(const std::string_view name, uint channel) noexcept
+    void Shader::release()
     {
-        GLOW_ASSERT(program_id != 0);
-        glBindFragDataLocation(program_id, channel, name.data());
-        GLOW_CHECK_GLERROR();
-    }
+        if (handle != 0u)
+        {
+            glDeleteProgram(handle);
+            handle = 0u;
 
+            uniform_locations.clear();
+            attribute_locations.clear();
+        }
+    }
 }

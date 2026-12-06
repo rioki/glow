@@ -19,13 +19,17 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 // THE SOFTWARE.
 
-#pragma once
+#version 460 core
 
-#include "defines.h"
+in vec2 var_UV;
+uniform samplerCube uni_Environment;
+uniform mat4 uni_InverseViewProjection;
+uniform vec3 uni_Camera;
+layout(location = 0) out vec4 out_Color;
 
-#include "util.h"
-#include "Shader.h"
-#include "VertexBuffer.h"
-#include "Texture.h"
-#include "FrameBuffer.h"
-#include "Pipeline.h"
+void main()
+{
+    vec4 p = uni_InverseViewProjection * vec4(var_UV * 2.0 - 1.0, 1.0, 1.0);
+    vec3 d = normalize(p.xyz / p.w - uni_Camera);
+    out_Color = vec4(textureLod(uni_Environment, d, 0.0).rgb, 1.0);
+}

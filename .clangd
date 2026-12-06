@@ -1,0 +1,6 @@
+CompileFlags:
+  CompilationDatabase: build/debug
+If:
+  PathMatch: /usr/include/.*
+Diagnostics:
+  Suppress: '*'

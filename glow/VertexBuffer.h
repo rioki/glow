@@ -20,126 +20,250 @@
 // THE SOFTWARE.
 
 #pragma once
+#include "config.h"
 
-#include "defines.h"
-
-#include <stdexcept>
+#include <cstdint>
+#include <map>
 #include <string>
+#include <variant>
 #include <vector>
 #include <glm/glm.hpp>
 #include <glm/gtc/type_ptr.hpp>
 
-#include "util.h"
+#include "opengl.h"
 #include "Shader.h"
 
 namespace glow
 {
-    constexpr auto VERTEX   = "glow_Vertex";
-    constexpr auto NORMAL   = "glow_Normal";
-    constexpr auto TANGENT  = "glow_Tangent";
-    constexpr auto TEXCOORD = "glow_TexCoord";
-
-    //! Face Type
-    enum class FacesType
-    {
-        POINTS,
-        LINES,
-        LINE_STRIP,
-        LINE_LOOP,
-        TRIANGLES,
-        TRIANGLE_STRIP,
-        TRIANGLE_FAN
-    };
-
-    //! Vertex Buffer
-    class GLOW_EXPORT VertexBuffer
+    //! Indexed geometry with named vertex attributes and one or more index sets.
+    //!
+    //! Attributes are matched to shader inputs by name when bound. No attribute
+    //! name, such as position or normal, has special meaning to Glow.
+    //!
+    //! @code
+    //! auto mesh = glow::VertexBuffer({
+    //!     .attributes = {
+    //!         {"position", {std::vector<glm::vec3>{
+    //!             {0.0f, 0.0f, 0.0f},
+    //!             {1.0f, 0.0f, 0.0f},
+    //!             {0.0f, 1.0f, 0.0f}
+    //!         }}}
+    //!     },
+    //!     .indexes = {std::vector<glm::uvec3>{
+    //!         {0, 1, 2}
+    //!     }}
+    //! });
+    //! shader.bind();
+    //! mesh.bind(shader);
+    //! mesh.draw();
+    //! @endcode
+    class GLOW_API VertexBuffer
     {
     public:
-        //! Create and empty vertex buffer.
-        VertexBuffer() noexcept;
 
-        //! Free vertex buffer.
+        //! Primitive topology for an explicit index set.
+        enum class FaceType
+        {
+            POINTS,         //!< Each index describes one independent point.
+            LINES,          //!< Each pair of indices describes an independent line segment.
+            LINE_STRIP,     //!< Consecutive indices describe connected line segments.
+            LINE_LOOP,      //!< A line strip with an additional segment joining the last vertex to the first.
+            TRIANGLES,      //!< Each group of three indices describes an independent triangle.
+            TRIANGLE_STRIP, //!< Each vertex after the first two adds a triangle with alternating winding.
+            TRIANGLE_FAN    //!< Each vertex after the first two adds a triangle sharing the first vertex.
+        };
+
+        //! Arrays of per-vertex scalar, vector, or matrix values.
+        //!
+        //! Matrix columns occupy consecutive attribute locations. GLM layouts
+        //! with padding are supported for attribute values.
+        using AttributeValues = std::variant<std::vector<float>,
+                                           std::vector<glm::vec2>,
+                                           std::vector<glm::vec3>,
+                                           std::vector<glm::vec4>,
+                                           std::vector<double>,
+                                           std::vector<glm::dvec2>,
+                                           std::vector<glm::dvec3>,
+                                           std::vector<glm::dvec4>,
+                                           std::vector<std::int8_t>,
+                                           std::vector<glm::vec<2, std::int8_t>>,
+                                           std::vector<glm::vec<3, std::int8_t>>,
+                                           std::vector<glm::vec<4, std::int8_t>>,
+                                           std::vector<std::uint8_t>,
+                                           std::vector<glm::vec<2, std::uint8_t>>,
+                                           std::vector<glm::vec<3, std::uint8_t>>,
+                                           std::vector<glm::vec<4, std::uint8_t>>,
+                                           std::vector<std::int16_t>,
+                                           std::vector<glm::vec<2, std::int16_t>>,
+                                           std::vector<glm::vec<3, std::int16_t>>,
+                                           std::vector<glm::vec<4, std::int16_t>>,
+                                           std::vector<std::uint16_t>,
+                                           std::vector<glm::vec<2, std::uint16_t>>,
+                                           std::vector<glm::vec<3, std::uint16_t>>,
+                                           std::vector<glm::vec<4, std::uint16_t>>,
+                                           std::vector<std::int32_t>,
+                                           std::vector<glm::vec<2, std::int32_t>>,
+                                           std::vector<glm::vec<3, std::int32_t>>,
+                                           std::vector<glm::vec<4, std::int32_t>>,
+                                           std::vector<std::uint32_t>,
+                                           std::vector<glm::vec<2, std::uint32_t>>,
+                                           std::vector<glm::vec<3, std::uint32_t>>,
+                                           std::vector<glm::vec<4, std::uint32_t>>,
+                                           std::vector<glm::mat2>,
+                                           std::vector<glm::mat3>,
+                                           std::vector<glm::mat4>,
+                                           std::vector<glm::mat2x3>,
+                                           std::vector<glm::mat2x4>,
+                                           std::vector<glm::mat3x2>,
+                                           std::vector<glm::mat3x4>,
+                                           std::vector<glm::mat4x2>,
+                                           std::vector<glm::mat4x3>,
+                                           std::vector<glm::dmat2>,
+                                           std::vector<glm::dmat3>,
+                                           std::vector<glm::dmat4>,
+                                           std::vector<glm::dmat2x3>,
+                                           std::vector<glm::dmat2x4>,
+                                           std::vector<glm::dmat3x2>,
+                                           std::vector<glm::dmat3x4>,
+                                           std::vector<glm::dmat4x2>,
+                                           std::vector<glm::dmat4x3>>;
+        //! How integer attribute storage is presented to the vertex shader.
+        //! Float and double storage always use their native input representation.
+        enum class Conversion
+        {
+            INTEGER, //!< Preserve integer values for int/uint scalar or vector inputs.
+            FLOAT,   //!< Convert to floating point without scaling, e.g. byte 128 -> 128.0.
+            //! Convert unsigned integers to [0, 1], signed integers to [-1, 1].
+            //! This maps the storage range; it does not normalize vector length.
+            NORMALIZED
+        };
+
+        //! Attribute values and their integer conversion policy.
+        struct AttributeData
+        {
+            AttributeValues values; //!< Per-vertex values; the element type determines the storage layout.
+
+            Conversion      conversion = Conversion::INTEGER; //!< Integer-storage conversion; floating-point storage is unchanged.
+        };
+
+        //! Flat unsigned 8-, 16-, or 32-bit index arrays.
+        //! The element type determines the index width used for drawing.
+        using IndexValues = std::variant<std::vector<std::uint8_t>,
+                                         std::vector<std::uint16_t>,
+                                         std::vector<std::uint32_t>>;
+
+        //! An index set with an explicit primitive topology.
+        struct ExplicitIndexData
+        {
+            FaceType    type = FaceType::TRIANGLES; //!< Topology used to interpret the flat index array.
+            IndexValues values;                    //!< Vertex indices in draw order; the element type determines index width.
+        };
+
+        //! An index set with inferred or explicit topology.
+        //!
+        //! uint32_t arrays describe points, uvec2 arrays describe lines, and
+        //! uvec3 arrays describe triangles. ExplicitIndexData supports every
+        //! FaceType and all IndexValues storage widths. Grouped GLM indices
+        //! require a tightly packed scalar layout.
+        using IndexData = std::variant<std::vector<std::uint32_t>,
+                                       std::vector<glm::uvec2>,
+                                       std::vector<glm::uvec3>,
+                                       ExplicitIndexData>;
+
+        //! Vertex attributes and independently drawable index sets.
+        struct Data
+        {
+            std::map<std::string, AttributeData> attributes; //!< Attribute arrays indexed by their GLSL input names.
+            std::vector<IndexData>              indexes;    //!< Independently drawable index sets, selected by draw(set).
+        };
+
+        //! Create an empty vertex buffer.
+        VertexBuffer() = default;
+
+        //! Upload all attributes and index sets without changing current bindings.
+        //!
+        //! The input arrays may be modified or destroyed after construction.
+        VertexBuffer(const Data& data);
+
+        //! Destroy the vertex buffer.
         ~VertexBuffer();
 
-        //!Bind vertex buffer to shader.
+        //! Move construct a vertex buffer.
+        VertexBuffer(VertexBuffer&& other) noexcept;
+
+        //! Move assign a vertex buffer.
+        VertexBuffer& operator = (VertexBuffer&& other) noexcept;
+
+        //! Bind the geometry, matching attributes to shader inputs by name.
         //!
-        //!@param shader to bind to
-        void bind(Shader& shader) noexcept;
+        //! Attributes without an active shader input are ignored. Rebinding
+        //! adapts the geometry to the new shader without binding that program.
+        void bind(Shader& shader);
 
-        //! Unbind vertex buffer.
-        void unbind() noexcept;
+        //! Draw one index set using its topology and index width.
+        //!
+        //! @param set zero-based index into Data::indexes; defaults to the first
+        //! @pre Call bind(shader) to match attributes, and make that shader current.
+        void draw(unsigned int set = 0);
 
-        //! Upload vertex values.
-        void upload_values(const std::string& attribute, unsigned int stride, unsigned int count, const float* data) noexcept;
-
-        //! Upload vertex values.
-        template <int N, glm::qualifier Q>
-        void upload_values(const std::string& attribute, const std::vector<glm::vec<N, float, Q>>& values) noexcept;
-
-        //! Upload face indexes.
-        void upload_indexes(FacesType type, unsigned int count, const unsigned int* data) noexcept;
-
-        //! Upload face indexes.
-        template <int N, glm::qualifier Q>
-        void upload_indexes(const std::vector<glm::vec<N, glm::uint, Q>>& indexes) noexcept;
-
-        //! Draw vertex buffer.
-        void draw(unsigned int set = 0) noexcept;
+        //! Release the geometry, leaving an empty vertex buffer.
+        void release();
 
     private:
+        class BufferStorage
+        {
+        public:
+            BufferStorage() = default;
+            BufferStorage(GLsizeiptr size, const void* data);
+            ~BufferStorage();
+
+            BufferStorage(BufferStorage&& other) noexcept;
+            BufferStorage& operator = (BufferStorage&& other) noexcept;
+
+            GLuint get_handle() const noexcept;
+            void release() noexcept;
+
+        private:
+            GLuint handle = 0;
+
+            BufferStorage(const BufferStorage&) = delete;
+            BufferStorage& operator = (const BufferStorage&) = delete;
+        };
+
         struct BufferInfo
         {
-            std::string  attribute;
-            unsigned int stride;
-            unsigned int count;
-            unsigned int glid;
-            unsigned int adr;
+            BufferInfo(const std::string& name, const AttributeData& data);
+
+            void bind(GLuint vao, Shader& shader, std::vector<GLuint>& enabled) const;
+
+            BufferStorage storage;
+            std::string   attribute;
+            GLenum        type          = GL_FLOAT;
+            GLint         components    = 1;
+            GLsizei       stride        = 0;
+            GLuint        columns       = 1;
+            std::size_t   column_stride = 0;
+            Conversion    conversion    = Conversion::INTEGER;
         };
 
         struct IndexInfo
         {
-            FacesType     type;
-            unsigned int  count;
-            unsigned int  glid;
+            IndexInfo(const IndexData& data);
+
+            void draw(GLuint vao) const;
+
+            BufferStorage storage;
+            GLenum        topology = GL_TRIANGLES;
+            GLenum        type     = GL_UNSIGNED_INT;
+            GLsizei       count    = 0;
         };
 
-        unsigned int            vao = 0;
+        GLuint                  vao = 0;
         std::vector<BufferInfo> buffers;
         std::vector<IndexInfo>  indexes;
+        std::vector<GLuint>     enabled_attributes;
 
         VertexBuffer(const VertexBuffer&) = delete;
         VertexBuffer& operator = (const VertexBuffer&) = delete;
     };
-
-    template <int N, glm::qualifier Q>
-    void VertexBuffer::upload_values(const std::string& attribute, const std::vector<glm::vec<N, float, Q>>& values) noexcept
-    {
-        upload_values(attribute, N, static_cast<uint>(values.size()), glm::value_ptr(values[0]));
-    }
-
-    constexpr FacesType get_face_type(uint N) noexcept
-    {
-        switch (N)
-        {
-        case 1:
-            return FacesType::POINTS;
-        case 2:
-            return FacesType::LINES;
-        case 3:
-            return FacesType::TRIANGLES;
-        case 4:
-            GLOW_FAIL("OpenGL does not support vertex buffers with quads.");
-            return FacesType::TRIANGLES;
-        default:
-            GLOW_FAIL("Unknown index type.");
-            return FacesType::TRIANGLES;
-        }
-    }
-
-    template <int N, glm::qualifier Q>
-    void VertexBuffer::upload_indexes(const std::vector<glm::vec<N, glm::uint, Q>>& indexes) noexcept
-    {
-        auto type = get_face_type(N);
-        upload_indexes(type, static_cast<uint>(indexes.size()) * N, glm::value_ptr(indexes[0]));
-    }
 }

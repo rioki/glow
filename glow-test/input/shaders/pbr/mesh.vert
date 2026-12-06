@@ -19,18 +19,28 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 // THE SOFTWARE.
 
-#pragma once
+#version 460 core
 
-#include <stdexcept>
-#include <string>
-#include <string_view>
-#include <array>
-#include <vector>
-#include <map>
+in vec3 atr_Position;
+in vec3 atr_Normal;
+in vec4 atr_Tangent;
+in vec2 atr_TexCoord;
 
-#define GLEW_NO_GLU
-#include <GL/glew.h>
+uniform mat4 uni_Projection;
+uniform mat4 uni_View;
+uniform mat4 uni_Model;
 
-#include <glm/fwd.hpp>
-#include <glm/glm.hpp>
-#include <glm/gtc/type_ptr.hpp>
+out vec3 var_Position;
+out vec3 var_Normal;
+out vec4 var_Tangent;
+out vec2 var_UV;
+
+void main()
+{
+    vec4 p = uni_Model * vec4(atr_Position, 1.0);
+    var_Position = p.xyz;
+    var_Normal = transpose(inverse(mat3(uni_Model))) * atr_Normal;
+    var_Tangent = vec4(mat3(uni_Model) * atr_Tangent.xyz, atr_Tangent.w);
+    var_UV = atr_TexCoord;
+    gl_Position = uni_Projection * uni_View * p;
+}

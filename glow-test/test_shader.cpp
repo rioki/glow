@@ -19,25 +19,39 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 // THE SOFTWARE.
 
-#pragma once
+#include <glow/Shader.h>
 
-//! GLOW Version Number
-#define GLOW_VERSION "0.2.1"
+#include <stdexcept>
+#include <gtest/gtest.h>
 
-#ifdef _WIN32
-#define GLOW_EXPORT __declspec(dllexport)
-#else
-#define GLOW_EXPORT
-#endif
-
-// disable silly warnings
-#ifndef _MSVC
-#pragma warning(disable: 4251)
-#endif
-
-#include <glm/fwd.hpp>
-
-namespace glow
+TEST(shader, load_glsl_includes)
 {
-    using namespace glm;
+    const auto root = std::filesystem::path(TEST_ROOT) / "input/shaders/load_glsl";
+    auto source_files = std::map<unsigned int, std::filesystem::path>();
+
+    const auto source = glow::load_glsl(root / "main.frag", source_files);
+
+    EXPECT_EQ(source,
+        "#version 460 core\n"
+        "#line 1 1\n"
+        "#line 1 2\n"
+        "const float VALUE = 0.5;\n"
+        "#line 2 1\n"
+        "vec4 color() { return vec4(VALUE); }\n"
+        "#line 3 0\n"
+        "layout(location = 0) out vec4 out_Color;\n"
+        "void main() { out_Color = color(); }\n");
+    EXPECT_EQ(source_files, (std::map<unsigned int, std::filesystem::path>{
+        {0, root / "main.frag"},
+        {1, root / "parts/color.glsl"},
+        {2, root / "parts/constants.glsl"}
+    }));
+}
+
+TEST(shader, missing_sources)
+{
+    const auto root = std::filesystem::path(TEST_ROOT) / "input/shaders/load_glsl";
+
+    EXPECT_THROW(glow::load_glsl(root / "missing.glsl"), std::runtime_error);
+    EXPECT_THROW(glow::load_glsl(root / "missing_include.frag"), std::runtime_error);
 }
