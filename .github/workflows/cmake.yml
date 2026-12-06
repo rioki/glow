@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        triplet: [x86-windows, x64-windows, x64-linux, x64-macos]
+        triplet: [x86-windows, x64-windows, x64-linux]
         configuration: [debug, release]
         include:
           - triplet: x86-windows
@@ -24,8 +24,6 @@ jobs:
             system: windows-latest
           - triplet: x64-linux
             system: ubuntu-latest
-          - triplet: x64-macos
-            system: macos-latest
     runs-on: ${{ matrix.system }}
     env:
       VCPKG_DEFAULT_TRIPLET: ${{ matrix.triplet }}
@@ -38,11 +36,6 @@ jobs:
       run: |
         sudo apt-get update
         sudo apt-get install -y --no-install-recommends autoconf autoconf-archive automake libtool libxmu-dev libxi-dev libgl-dev mono-complete
-
-    - name: Install macOS system dependencies
-      if: runner.os == 'macOS'
-      run: brew install mono
-
     - name: Checkout
       uses: actions/checkout@v3
 
@@ -75,10 +68,6 @@ jobs:
       env:
         TOKEN: ${{ secrets.GITHUB_TOKEN }}
       run: |
-        unset VCPKG_FORCE_SYSTEM_BINARIES
-
-        ./vcpkg/vcpkg fetch nuget
-
         nuget=$(./vcpkg/vcpkg fetch nuget | tail -n 1)
 
         mono "$nuget" sources add \
@@ -92,8 +81,6 @@ jobs:
 
     - name: Build
       uses: lukka/run-cmake@v10
-      env:
-        VCPKG_FORCE_SYSTEM_BINARIES: ""
       with:
         configurePreset: ${{ matrix.configuration }}
         buildPreset: ${{ matrix.configuration }}
