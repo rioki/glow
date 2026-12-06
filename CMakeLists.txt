@@ -26,7 +26,7 @@ set(GLOW_HEADERS
     glow/opengl.h
 )
 
-add_library(glow
+add_library(glow SHARED
     glow/FrameBuffer.cpp
     glow/Shader.cpp
     glow/Texture.cpp
