@@ -70,8 +70,8 @@ jobs:
       shell: bash
       env:
         TOKEN: ${{ secrets.VCPKG_TOKEN }}
-        VCPKG_FORCE_SYSTEM_BINARIES: ""
       run: |
+        unset VCPKG_FORCE_SYSTEM_BINARIES
         ./vcpkg/vcpkg fetch nuget --debug
         nuget=$(./vcpkg/vcpkg fetch nuget | tail -n 1)
 
