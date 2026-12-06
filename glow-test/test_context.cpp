@@ -148,27 +148,23 @@ TEST(context, draw_state_override)
             {"projection", glm::ortho(0.0f, 128.0f, 0.0f, 96.0f)},
             {"color", glm::vec4(1, 0, 0, 1)}
         },
-        .state = {
-            .depth = {.test = false, .write = false},
-            .blend = {
-                .src_rgb = glow::Context::BlendFactor::ONE,
-                .dst_rgb = glow::Context::BlendFactor::ONE,
-                .src_alpha = glow::Context::BlendFactor::ONE,
-                .dst_alpha = glow::Context::BlendFactor::ZERO
-            }
+        .depth = {.test = false, .write = false},
+        .blend = {
+            .src_rgb = glow::Context::BlendFactor::ONE,
+            .dst_rgb = glow::Context::BlendFactor::ONE,
+            .src_alpha = glow::Context::BlendFactor::ONE,
+            .dst_alpha = glow::Context::BlendFactor::ZERO
         },
         .viewport = glow::Context::Viewport{.size = window.get_resolution()}
     });
-    context.clear({.color = glm::vec4(0, 0, 1, 1)});
+    // Opaque blending must not accidentally re-enable depth testing from its type defaults.
+    context.clear({.color = glm::vec4(0, 0, 1, 1), .depth = 0});
     context.draw({.mesh = quad, .uniforms = {{"rect", glm::vec4(8, 16, 32, 64)}}});
     // Only the middle panel is opaque; the next draw returns to pass blending.
     context.draw({
         .mesh = quad,
         .uniforms = {{"rect", glm::vec4(48, 16, 32, 64)}},
-        .state = glow::Context::RenderState{
-            .depth = {.test = false, .write = false},
-            .blend = {.enabled = false}
-        }
+        .blend = glow::Context::BlendState{.enabled = false}
     });
     context.draw({.mesh = quad, .uniforms = {{"rect", glm::vec4(88, 16, 32, 64)}}});
     context.end_pass();
@@ -227,7 +223,7 @@ TEST(context, render_to_texture)
             {"projection", glm::ortho(0.0f, 256.0f, 0.0f, 192.0f)},
             {"rect", glm::vec4(0, 0, 256, 192)}, {"flip_y", false}
         },
-        .state = {.depth = {.test = false, .write = false}},
+        .depth = {.test = false, .write = false},
         .viewport = glow::Context::Viewport{.size = window.get_resolution()}
     });
     context.draw({.mesh = quad, .textures = {{"source", target->get_color_texture()}}});
@@ -262,11 +258,9 @@ TEST(context, masked_clear)
             {"projection", glm::ortho(0.0f, 128.0f, 0.0f, 96.0f)},
             {"rect", glm::vec4(0, 0, 128, 96)}, {"color", glm::vec4(1)}
         },
-        .state = {
-            .depth = {.test = false, .write = false},
-            .stencil = {.front = {.write_mask = 0}, .back = {.write_mask = 0}},
-            .color_write = {false, false, false, false}
-        },
+        .depth = {.test = false, .write = false},
+        .stencil = {.front = {.write_mask = 0}, .back = {.write_mask = 0}},
+        .color_write = {false, false, false, false},
         .scissor = glow::Context::Viewport{.position = {32, 16}, .size = {64, 64}}
     });
     // Clear bypasses write masks, but not scissor. Drawing still obeys the masks.
@@ -281,11 +275,11 @@ TEST(context, masked_clear)
             {"projection", glm::ortho(0.0f, 128.0f, 0.0f, 96.0f)},
             {"rect", glm::vec4(0, 48, 128, 48)}, {"color", glm::vec4(0, 1, 0, 1)}
         },
-        .state = {.stencil = {
+        .stencil = {
             .test = true,
             .front = {.compare = glow::Context::CompareFunc::EQUAL, .reference = 7},
             .back = {.compare = glow::Context::CompareFunc::EQUAL, .reference = 7}
-        }}
+        }
     });
     // Only the cleared region accepts this draw through both depth and stencil.
     context.draw({.mesh = quad});
@@ -297,7 +291,7 @@ TEST(context, masked_clear)
             {"projection", glm::ortho(0.0f, 128.0f, 0.0f, 96.0f)},
             {"rect", glm::vec4(0, 0, 128, 96)}
         },
-        .state = {.depth = {.test = false, .write = false}},
+        .depth = {.test = false, .write = false},
         .viewport = glow::Context::Viewport{.size = window.get_resolution()}
     });
     context.draw({.mesh = quad, .textures = {{"source", target->get_color_texture()}}});

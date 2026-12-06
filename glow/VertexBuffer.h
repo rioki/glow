@@ -64,13 +64,13 @@ namespace glow
         //! Primitive topology for an explicit index set.
         enum class FaceType
         {
-            POINTS,
-            LINES,
-            LINE_STRIP,
-            LINE_LOOP,
-            TRIANGLES,
-            TRIANGLE_STRIP,
-            TRIANGLE_FAN
+            POINTS,         //!< Each index describes one independent point.
+            LINES,          //!< Each pair of indices describes an independent line segment.
+            LINE_STRIP,     //!< Consecutive indices describe connected line segments.
+            LINE_LOOP,      //!< A line strip with an additional segment joining the last vertex to the first.
+            TRIANGLES,      //!< Each group of three indices describes an independent triangle.
+            TRIANGLE_STRIP, //!< Each vertex after the first two adds a triangle with alternating winding.
+            TRIANGLE_FAN    //!< Each vertex after the first two adds a triangle sharing the first vertex.
         };
 
         //! Arrays of per-vertex scalar, vector, or matrix values.
@@ -131,10 +131,8 @@ namespace glow
         //! Float and double storage always use their native input representation.
         enum class Conversion
         {
-            //! Preserve integer values for int/uint scalar or vector inputs.
-            INTEGER,
-            //! Convert to floating point without scaling, e.g. byte 128 -> 128.0.
-            FLOAT,
+            INTEGER, //!< Preserve integer values for int/uint scalar or vector inputs.
+            FLOAT,   //!< Convert to floating point without scaling, e.g. byte 128 -> 128.0.
             //! Convert unsigned integers to [0, 1], signed integers to [-1, 1].
             //! This maps the storage range; it does not normalize vector length.
             NORMALIZED
@@ -143,11 +141,9 @@ namespace glow
         //! Attribute values and their integer conversion policy.
         struct AttributeData
         {
-            //! Per-vertex values; the element type determines the storage layout.
-            AttributeValues values;
+            AttributeValues values; //!< Per-vertex values; the element type determines the storage layout.
 
-            //! Applies to integer storage only; floating-point storage is unchanged.
-            Conversion      conversion = Conversion::INTEGER;
+            Conversion      conversion = Conversion::INTEGER; //!< Integer-storage conversion; floating-point storage is unchanged.
         };
 
         //! Flat unsigned 8-, 16-, or 32-bit index arrays.
@@ -159,10 +155,8 @@ namespace glow
         //! An index set with an explicit primitive topology.
         struct ExplicitIndexData
         {
-            //! Topology used to interpret the flat index array.
-            FaceType    type = FaceType::TRIANGLES;
-            //! Vertex indices, in draw order.
-            IndexValues values;
+            FaceType    type = FaceType::TRIANGLES; //!< Topology used to interpret the flat index array.
+            IndexValues values;                    //!< Vertex indices in draw order; the element type determines index width.
         };
 
         //! An index set with inferred or explicit topology.
@@ -179,10 +173,8 @@ namespace glow
         //! Vertex attributes and independently drawable index sets.
         struct Data
         {
-            //! Attribute arrays indexed by their GLSL input names.
-            std::map<std::string, AttributeData> attributes;
-            //! Independently drawable index sets, selected by draw(set).
-            std::vector<IndexData>              indexes;
+            std::map<std::string, AttributeData> attributes; //!< Attribute arrays indexed by their GLSL input names.
+            std::vector<IndexData>              indexes;    //!< Independently drawable index sets, selected by draw(set).
         };
 
         //! Create an empty vertex buffer.

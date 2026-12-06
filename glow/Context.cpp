@@ -312,13 +312,25 @@ namespace glow
             current_shader->set_uniform(name, value);
         }
 
-        pass_state = pass.state;
+        pass_state = {
+            .depth       = pass.depth,
+            .blend       = pass.blend,
+            .raster      = pass.raster,
+            .stencil     = pass.stencil,
+            .color_write = pass.color_write
+        };
         apply_state(pass_state);
     }
 
     void Context::draw(const DrawCall& draw_call)
     {
-        apply_state(draw_call.state.value_or(pass_state));
+        apply_state({
+            .depth       = draw_call.depth.value_or(pass_state.depth),
+            .blend       = draw_call.blend.value_or(pass_state.blend),
+            .raster      = draw_call.raster.value_or(pass_state.raster),
+            .stencil     = draw_call.stencil.value_or(pass_state.stencil),
+            .color_write = draw_call.color_write.value_or(pass_state.color_write)
+        });
 
         for (const auto& [name, value] : draw_call.uniforms)
         {

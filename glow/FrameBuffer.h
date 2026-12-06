@@ -58,21 +58,21 @@ namespace glow
         //! pointer reuses existing storage. Null pointers mean no attachment.
         struct Attachment
         {
-            std::variant<std::shared_ptr<Texture>, Texture::Specs> texture;
-            GLint                                                 level = 0;
-            Layer                                                 layer;
+            std::variant<std::shared_ptr<Texture>, Texture::Specs> texture;   //!< Existing texture or specifications for new storage; null detaches.
+            GLint                                                 level = 0; //!< Zero-based mip level to attach.
+            Layer                                                 layer;     //!< Cube face, 3D slice, or the whole mip image when absent.
         };
 
         //! Initial attachments; use depth_stencil or separate depth/stencil entries.
         struct Specs
         {
-            std::string                  label;
+            std::string                  label; //!< OpenGL object label; empty leaves the framebuffer unlabeled.
             //! Color attachment indices also select fragment-output locations.
             //! Missing indices are disabled; the first color is the read buffer.
             std::map<GLuint, Attachment> colors;
-            Attachment                   depth;
-            Attachment                   stencil;
-            Attachment                   depth_stencil;
+            Attachment                   depth;         //!< Separate depth attachment; omit when using depth_stencil.
+            Attachment                   stencil;       //!< Separate stencil attachment; omit when using depth_stencil.
+            Attachment                   depth_stencil; //!< Combined depth/stencil attachment; omit when using separate entries.
         };
 
         //! Create an empty framebuffer.

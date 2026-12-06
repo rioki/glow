@@ -206,10 +206,8 @@ namespace glow::test::pbr
             .id     = "Bake Cubemap",
             .target = target,
             .shader = shader,
-            .state = {
-                .depth = {.test = false, .write = false},
-                .blend = {.enabled = false}
-            }
+            .depth = {.test = false, .write = false},
+            .blend = {.enabled = false}
         });
         for (auto level = 0u; level < levels; ++level)
         {
@@ -253,10 +251,8 @@ namespace glow::test::pbr
             .id              = "Integrate BRDF",
             .target          = brdf,
             .shader          = load_program(context, "brdf.frag"),
-            .state = {
-                .depth = {.test = false, .write = false},
-                .blend = {.enabled = false}
-            }
+            .depth = {.test = false, .write = false},
+            .blend = {.enabled = false}
         });
         context.draw({.mesh = triangle});
         context.end_pass();
@@ -357,10 +353,8 @@ namespace glow::test::pbr
                 {"uni_InverseViewProjection", glm::inverse(projection * view)},
                 {"uni_Camera", camera}
             },
-            .state = {
-                .depth = {.test = false, .write = false},
-                .blend = {.enabled = false}
-            }
+            .depth = {.test = false, .write = false},
+            .blend = {.enabled = false}
         });
         context.clear({.depth = 1.0f});
         context.draw({.mesh = triangle, .textures = {{"uni_Environment", lighting.environment}}});
@@ -379,7 +373,7 @@ namespace glow::test::pbr
                 {"uni_Camera", camera},
                 {"uni_SphereCenter", sphere_center}
             },
-            .state = {.blend = {.enabled = false}}
+            .blend = {.enabled = false}
         });
         draw_material(plane, ground_material, glm::mat4(1), true);
         draw_material(ball, wood_material, glm::translate(glm::mat4(1), sphere_center), false);
@@ -413,10 +407,8 @@ namespace glow::test::pbr
             .id              = "Tone Map",
             .shader          = tonemap_shader,
             .uniforms        = {{"uni_Exposure", 1.0f}},
-            .state = {
-                .depth = {.test = false, .write = false},
-                .blend = {.enabled = false}
-            },
+            .depth = {.test = false, .write = false},
+            .blend = {.enabled = false},
             .viewport = Context::Viewport{.size = target->get_size()}
         });
         context.draw({.mesh = triangle, .textures = {{"uni_HDR", get_hdr_texture()}}});
@@ -429,10 +421,8 @@ namespace glow::test::pbr
             .id              = "Cubemap Preview",
             .shader          = preview_shader,
             .uniforms        = {{"uni_Exposure", 1.0f}},
-            .state = {
-                .depth = {.test = false, .write = false},
-                .blend = {.enabled = false}
-            },
+            .depth = {.test = false, .write = false},
+            .blend = {.enabled = false},
             .viewport = Context::Viewport{.size = target->get_size()}
         });
         context.draw({.mesh = triangle, .textures = {{"uni_Environment", lighting.environment}}});

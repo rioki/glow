@@ -233,22 +233,30 @@ masks can be configured declaratively.
 ```cpp
 context.start_pass({
     .shader = shader,
-    .state = {
-        .depth = {
-            .test = true,
-            .write = true
-        },
-        .blend = {
-            .enabled = false
-        },
-        .raster = {
-            .cull = glow::Context::CullMode::BACK
-        }
+    .depth = {
+        .test = true,
+        .write = true
+    },
+    .blend = {
+        .enabled = false
+    },
+    .raster = {
+        .cull = glow::Context::CullMode::BACK
     }
 });
 ```
 
-Individual draw calls can override the pass render state.
+Individual draw calls can override any state group independently. Each supplied
+group replaces that pass default for one draw; omitted groups inherit from the
+pass, not the preceding draw. Fields omitted within a supplied group use that
+group's normal defaults.
+
+```cpp
+context.draw({
+    .mesh = mesh,
+    .depth = glow::Context::DepthState{.write = false}
+});
+```
 
 ## OpenGL Object Wrappers
 

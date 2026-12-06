@@ -67,12 +67,12 @@ namespace glow
         //! GLSL shader stage.
         enum class Type : GLenum
         {
-            COMPUTE         = GL_COMPUTE_SHADER,
-            VERTEX          = GL_VERTEX_SHADER,
-            TESS_CONTROL    = GL_TESS_CONTROL_SHADER,
-            TESS_EVALUATION = GL_TESS_EVALUATION_SHADER,
-            GEOMETRY        = GL_GEOMETRY_SHADER,
-            FRAGMENT        = GL_FRAGMENT_SHADER
+            COMPUTE         = GL_COMPUTE_SHADER,         //!< Compute dispatch; cannot be linked with graphics stages.
+            VERTEX          = GL_VERTEX_SHADER,          //!< Process vertex attributes and produce clip-space positions.
+            TESS_CONTROL    = GL_TESS_CONTROL_SHADER,    //!< Process patch control points and set tessellation levels.
+            TESS_EVALUATION = GL_TESS_EVALUATION_SHADER, //!< Evaluate generated vertices within tessellated patches.
+            GEOMETRY        = GL_GEOMETRY_SHADER,        //!< Process input primitives and optionally emit new primitives.
+            FRAGMENT        = GL_FRAGMENT_SHADER        //!< Shade rasterized fragments and produce framebuffer outputs.
         };
 
         //! GLSL source indexed by stage, with at most one source per stage.
