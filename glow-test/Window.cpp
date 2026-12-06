@@ -23,7 +23,7 @@
 
 #include <stdexcept>
 
-#include <glow/glad.h>
+#include <glad/glad.h>
 
 namespace glow::test
 {

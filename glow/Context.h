@@ -28,7 +28,7 @@
 
 #include <glm/glm.hpp>
 
-#include "glad.h"
+#include <glad/glad.h>
 #include "Shader.h"
 #include "VertexBuffer.h"
 #include "Texture.h"

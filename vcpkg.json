@@ -4,6 +4,10 @@
     "license": "MIT",
     "builtin-baseline": "ed403b337098c6dab8fbdf4dfdba9ec89612eb27",
     "dependencies": [
+        {
+            "name": "glad",
+            "features": ["gl-api-46"]
+        },
         "glm",
         "tinyformat",
         "freeimage",

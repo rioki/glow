@@ -5,6 +5,7 @@ set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 find_package(glm CONFIG REQUIRED)
+find_package(glad CONFIG REQUIRED)
 
 include(CTest)
 
@@ -17,8 +18,6 @@ set(GLOW_HEADERS
     glow/Texture.h
     glow/trace.h
     glow/VertexBuffer.h
-    glow/glad.h
-    glow/khrplatform.h
     glow/opengl.h
 )
 
@@ -28,7 +27,6 @@ add_library(glow SHARED
     glow/Texture.cpp
     glow/trace.cpp
     glow/VertexBuffer.cpp
-    glow/glad.cpp
     glow/Context.cpp
 )
 add_library(glow::glow ALIAS glow)
@@ -37,11 +35,8 @@ target_include_directories(glow PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}>
     $<INSTALL_INTERFACE:include>
 )
-target_compile_definitions(glow
-    PUBLIC  GLAD_GLAPI_EXPORT
-    PRIVATE GLAD_GLAPI_EXPORT_BUILD GLOW_BUILD
-)
-target_link_libraries(glow PUBLIC glm::glm)
+target_compile_definitions(glow PRIVATE GLOW_BUILD)
+target_link_libraries(glow PUBLIC glm::glm glad::glad)
 set_target_properties(glow PROPERTIES PUBLIC_HEADER "${GLOW_HEADERS}")
 
 # glow test
