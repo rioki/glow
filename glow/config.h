@@ -22,7 +22,7 @@
 #pragma once
 
 //! Glow version string.
-#define GLOW_VERSION "0.3.0"
+#define GLOW_VERSION "0.3.1"
 
 #if defined(GLOW_STATIC)
     #define GLOW_API
