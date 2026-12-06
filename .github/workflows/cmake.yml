@@ -40,9 +40,7 @@ jobs:
     - name: Install CMake
       uses: lukka/get-cmake@latest
     - name: Restore from cache and install vcpkg
-      uses: lukka/run-vcpkg@v10
-      with:
-        vcpkgGitCommitId: e7d7451462697d77ef319ddf2da8ff7320a82662
+      uses: lukka/run-vcpkg@v11
     - name: Build
       uses: lukka/run-cmake@v10
       with:
