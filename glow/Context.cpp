@@ -27,26 +27,26 @@
 
 namespace glow
 {
-    void GLAPIENTRY opengl_trace(GLenum source, GLenum type, GLuint id, GLenum severity, GLsizei length, const GLchar* message, const void* userParam)
+    void init(GLADloadproc resolver)
     {
-        auto ctx = reinterpret_cast<const Context*>(userParam);
-        ctx->trace(source, type, id, severity, std::string_view(message, length));
+        if (!gladLoadGLLoader(resolver))
+        {
+            throw std::runtime_error("glow::init: failed to load OpenGL functions");
+        }
+    }
+
+    void GLAPIENTRY opengl_trace(GLenum source, GLenum type, GLuint id, GLenum severity, GLsizei length, const GLchar* message, const void*)
+    {
+        trace(source, type, id, severity, std::string_view(message, length));
     }
 
     Context::Context(Specs specs)
-    : trace_func(specs.trace), debug_groups(specs.debug_groups)
+    : debug_groups(specs.debug_groups)
     {
-        auto r = gladLoadGLLoader(specs.resolver);
-        if (!r)
-        {
-            throw std::runtime_error("glow::Context: failed to load OpenGL functions");
-        }
+        init(specs.resolver);
 
-        if (trace_func)
-        {
-            glEnable(GL_DEBUG_OUTPUT);
-            glDebugMessageCallback(opengl_trace, this);
-        }
+        glEnable(GL_DEBUG_OUTPUT);
+        glDebugMessageCallback(opengl_trace, nullptr);
         glEnable(GL_TEXTURE_CUBE_MAP_SEAMLESS);
         glDisable(GL_SCISSOR_TEST);
         glDisable(GL_FRAMEBUFFER_SRGB);
@@ -87,10 +87,7 @@ namespace glow
                 texture->release();
             }
         }
-        if (trace_func)
-        {
-            glDebugMessageCallback(nullptr, nullptr);
-        }
+        glDebugMessageCallback(nullptr, nullptr);
     }
 
     void Context::set_target(std::shared_ptr<FrameBuffer> target, std::optional<Viewport> viewport)
@@ -366,11 +363,4 @@ namespace glow
         }
     }
 
-    void Context::trace(GLenum source, GLenum type, GLuint id, GLenum severity, const std::string_view message) const
-    {
-        if (trace_func)
-        {
-            trace_func(source, type, id, severity, message);
-        }
-    }
 }

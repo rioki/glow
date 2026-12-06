@@ -21,7 +21,7 @@
 
 #pragma once
 
-//! GLOW Version Number
+//! Glow version string.
 #define GLOW_VERSION "0.3.0"
 
 #if defined(_WIN32)

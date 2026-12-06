@@ -31,22 +31,14 @@
 #include <glm/gtc/type_ptr.hpp>
 
 #include "opengl.h"
-#include "util.h"
 #include "Shader.h"
 
 namespace glow
 {
-    //! Owning, move-only wrapper for a vertex array and its attribute/index buffers.
+    //! Indexed geometry with named vertex attributes and one or more index sets.
     //!
-    //! Construction uploads all supplied data using OpenGL direct state access.
-    //! Attribute names and element types are chosen by the caller; no position,
-    //! normal, or texture-coordinate attribute is required or treated specially.
-    //! Each attribute and index set has its own buffer, uploaded with GL_STATIC_DRAW.
-    //!
-    //! OpenGL functions must be loaded and an OpenGL 4.6 context must be current
-    //! when allocating, binding, drawing, or releasing resources, including
-    //! destruction and move assignment that release an existing buffer.
-    //! Empty wrappers can be created and destroyed without a current context.
+    //! Attributes are matched to shader inputs by name when bound. No attribute
+    //! name, such as position or normal, has special meaning to Glow.
     //!
     //! @code
     //! auto mesh = glow::VertexBuffer({
@@ -81,13 +73,10 @@ namespace glow
             TRIANGLE_FAN
         };
 
-        //! Owning arrays of scalar, vector, or matrix attribute elements.
+        //! Arrays of per-vertex scalar, vector, or matrix values.
         //!
-        //! Supports float/double scalars and vectors, signed/unsigned 8-, 16-,
-        //! and 32-bit integer scalars and vectors, and float/double matrices.
-        //! An array element represents one vertex's attribute value. Matrix
-        //! columns are configured as consecutive vertex attributes; byte strides
-        //! and column offsets are derived from the GLM element layout.
+        //! Matrix columns occupy consecutive attribute locations. GLM layouts
+        //! with padding are supported for attribute values.
         using AttributeValues = std::variant<std::vector<float>,
                                            std::vector<glm::vec2>,
                                            std::vector<glm::vec3>,
@@ -162,7 +151,7 @@ namespace glow
         };
 
         //! Flat unsigned 8-, 16-, or 32-bit index arrays.
-        //! The alternative determines the OpenGL element type used for drawing.
+        //! The element type determines the index width used for drawing.
         using IndexValues = std::variant<std::vector<std::uint8_t>,
                                          std::vector<std::uint16_t>,
                                          std::vector<std::uint32_t>>;
@@ -181,17 +170,13 @@ namespace glow
         //! uint32_t arrays describe points, uvec2 arrays describe lines, and
         //! uvec3 arrays describe triangles. ExplicitIndexData supports every
         //! FaceType and all IndexValues storage widths. Grouped GLM indices
-        //! are uploaded directly and must have a tightly packed scalar layout.
+        //! require a tightly packed scalar layout.
         using IndexData = std::variant<std::vector<std::uint32_t>,
                                        std::vector<glm::uvec2>,
                                        std::vector<glm::uvec3>,
                                        ExplicitIndexData>;
 
-        //! Complete construction data. Attribute/index validity is not checked.
-        //!
-        //! The caller is responsible for matching attribute counts, keeping
-        //! indices in range, and supplying layouts and topologies compatible
-        //! with the shader and OpenGL limits.
+        //! Vertex attributes and independently drawable index sets.
         struct Data
         {
             //! Attribute arrays indexed by their GLSL input names.
@@ -200,53 +185,36 @@ namespace glow
             std::vector<IndexData>              indexes;
         };
 
-        //! Create an empty wrapper without allocating OpenGL resources.
+        //! Create an empty vertex buffer.
         VertexBuffer() = default;
 
-        //! Allocate a vertex array and upload all attributes and index sets.
+        //! Upload all attributes and index sets without changing current bindings.
         //!
-        //! @param data complete attribute and index data to upload
-        //!
-        //! No references to the input arrays are retained; they may be modified
-        //! or destroyed after this constructor returns. Construction does not
-        //! change the current vertex array or buffer bindings.
+        //! The input arrays may be modified or destroyed after construction.
         VertexBuffer(const Data& data);
 
-        //! Release the owned OpenGL resources, if any.
+        //! Destroy the vertex buffer.
         ~VertexBuffer();
 
-        //! Transfer ownership and binding metadata; leave other empty.
+        //! Move construct a vertex buffer.
         VertexBuffer(VertexBuffer&& other) noexcept;
 
-        //! Release the current resources and take ownership from other.
-        //! Leaves other empty unless assigning to itself.
-        //! @return this wrapper
+        //! Move assign a vertex buffer.
         VertexBuffer& operator = (VertexBuffer&& other) noexcept;
 
-        //! Bind the vertex array and configure its attributes for a shader.
+        //! Bind the geometry, matching attributes to shader inputs by name.
         //!
-        //! @param shader linked program whose attribute locations are used
-        //! @pre This wrapper owns a vertex array.
-        //!
-        //! Missing or inactive attributes are ignored. Previously enabled
-        //! attributes are disabled before configuring the new locations.
-        //! Does not bind the shader program or change array-buffer bindings.
+        //! Attributes without an active shader input are ignored. Rebinding
+        //! adapts the geometry to the new shader without binding that program.
         void bind(Shader& shader);
 
-        //! Bind the vertex array and draw one index set with glDrawElements.
+        //! Draw one index set using its topology and index width.
         //!
         //! @param set zero-based index into Data::indexes; defaults to the first
-        //! @pre This wrapper owns a vertex array and set is a valid index set.
-        //! @pre bind(shader) has configured the attributes and that shader is
-        //!      current, with the required uniforms and render state set.
-        //!
-        //! Uses the selected set's topology, scalar index count, and storage
-        //! type. Leaves this vertex array and the selected index buffer bound.
+        //! @pre Call bind(shader) to match attributes, and make that shader current.
         void draw(unsigned int set = 0);
 
-        //! Delete all owned OpenGL resources and leave this wrapper empty.
-        //! Does nothing if already empty; subsequent bind()/draw() require
-        //! another populated buffer to be move-assigned into this wrapper.
+        //! Release the geometry, leaving an empty vertex buffer.
         void release();
 
     private:

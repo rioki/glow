@@ -35,24 +35,18 @@ namespace glow
 {
     //! Load GLSL source, recursively expanding lines starting with #include ".
     //! Quoted include paths are relative to the file containing the directive.
-    //! Numeric #line directives preserve included and parent source locations.
-    //! The root source has ID zero and is not prefixed, preserving #version.
+    //! #line directives preserve source locations in compiler diagnostics.
     //! No OpenGL context is required. Include cycles are not supported.
     //! @throws std::runtime_error if a source file cannot be opened
     GLOW_API std::string load_glsl(const std::filesystem::path& file);
 
     //! Load GLSL and replace source_files with the source-ID-to-path mapping.
     //! IDs are assigned in include traversal order, starting at zero for file.
+    //! @see load_glsl(const std::filesystem::path&)
+    //! @throws std::runtime_error if a source file cannot be opened
     GLOW_API std::string load_glsl(const std::filesystem::path& file, std::map<unsigned int, std::filesystem::path>& source_files);
 
-    //! Owning, move-only wrapper for a linked OpenGL shader program.
-    //!
-    //! Compiles GLSL source for each supplied stage and links the stages into
-    //! one program. Uniform and vertex attribute locations are cached.
-    //!
-    //! OpenGL functions must be loaded and a compatible OpenGL context must be
-    //! current when creating, using, or releasing a program, including destruction
-    //! and move assignment that releases an existing program.
+    //! A shader program compiled and linked from GLSL sources.
     class GLOW_API Shader
     {
     public:
@@ -84,7 +78,7 @@ namespace glow
         //! GLSL source indexed by stage, with at most one source per stage.
         using Code = std::map<Type, std::string>;
 
-        //! Create an empty wrapper without allocating an OpenGL program.
+        //! Create an empty shader.
         Shader() = default;
 
         //! Compile and link a shader program.
@@ -92,34 +86,25 @@ namespace glow
         //! @param code GLSL source for the stages to compile and link
         //! @throws std::runtime_error if compilation or linking fails
         //!
-        //! Compiler and linker logs are written to standard output.
+        //! Compiler and linker logs are sent to the centrally registered trace function.
         Shader(const Code& code);
 
-        //! Release the owned program, if any.
+        //! Destroy the shader.
         ~Shader();
 
-        //! Transfer ownership of the program and its cached locations.
-        //!
-        //! @param other wrapper to move from; left without a program
+        //! Move construct a shader.
         Shader(Shader&& other) noexcept;
 
-        //! Release the current program and take ownership from another wrapper.
-        //!
-        //! @param other wrapper to move from; left without a program unless
-        //!              assigning to itself
-        //! @return this wrapper
+        //! Move assign a shader.
         Shader& operator = (Shader&& other) noexcept;
 
         //! Make this program current for rendering.
         void bind() noexcept;
 
-        //! Set a uniform directly in this program using direct state access.
+        //! Set a uniform without binding the shader or changing the current program.
         //!
-        //! @param id the uniform variable name
         //! @param value the uniform value; its type must match the GLSL uniform
         //!
-        //! This wrapper must own a linked program, but it need not be bound.
-        //! These functions do not change the currently bound program.
         //! Missing or inactive uniforms are ignored.
         //!
         //! @{
@@ -163,43 +148,28 @@ namespace glow
         void set_uniform(const std::string& id, const glm::dmat4x3& value);
         //! @}
 
-        //! Set a uniform by dispatching to the overload for the stored value.
-        //!
-        //! @param name the uniform variable name
-        //! @param value the uniform value
-        //! @note The same program and type requirements apply as for the
-        //!       typed overloads.
+        //! Set a uniform with the same semantics as the typed set_uniform() overloads.
         void set_uniform(const std::string& name, const Value& value);
 
-        //! Set a sampler uniform to a texture unit using direct state access.
+        //! Set a sampler uniform to a texture unit without binding the shader.
         //!
-        //! @param id the sampler uniform name
         //! @param unit the texture unit index, not a GL_TEXTUREi enum
         //!
-        //! This wrapper must own a linked program, but it need not be bound.
         //! Does not change the currently bound program or bind a texture.
         //! Missing or inactive samplers are ignored.
         void set_sampler(const std::string& id, const GLuint unit);
 
-        //! Look up and cache a uniform location in this program.
+        //! Look up a uniform location; the shader does not need to be bound.
         //!
-        //! @param id the uniform variable name
         //! @return the location, or -1 if the uniform is missing or inactive
-        //! @pre This wrapper owns a linked program; it need not be bound.
         int get_uniform_location(const std::string& id);
 
-        //! Look up and cache a vertex attribute location in this program.
+        //! Look up a vertex attribute location; the shader does not need to be bound.
         //!
-        //! @param id the vertex attribute name
         //! @return the location, or -1 if the attribute is missing or inactive
-        //! @pre This wrapper owns a linked program; it need not be bound.
         int get_attribute_location(const std::string& id);
 
-        //! Delete the owned program and clear its cached locations.
-        //!
-        //! Does nothing if this wrapper has no program. OpenGL defers deletion
-        //! of a currently bound program until it is no longer in use; this
-        //! function does not unbind it. The wrapper is left empty.
+        //! Release the shader program, leaving an empty shader without unbinding it.
         void release();
 
     private:

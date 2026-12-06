@@ -22,4 +22,14 @@
 #pragma once
 #include "config.h"
 
+//! @file
+//! OpenGL declarations and common requirements for Glow.
+//!
+//! Glow targets OpenGL 4.6. Resource creation, use, and release require loaded
+//! OpenGL functions and a compatible current context, including when resources
+//! are released by destruction or move assignment. Context loads the functions
+//! through the supplied resolver; applications using wrappers directly can
+//! instead call gladLoadGLLoader(). Glow does not create or make a native
+//! OpenGL context current.
+
 #include "glad.h"

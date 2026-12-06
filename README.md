@@ -12,19 +12,25 @@ Glow provides wrappers for the following OpenGL objects:
 * [Vertex Buffer](glow/VertexBuffer.h)
 * [Frame Buffer](glow/FrameBuffer.h)
 
-## Rendering Infrastucture
+## Rendering
 
-Glow provides the [Pipeline](glow/Pipeline.h) class that implements
-a multi stage rendering algorithm. Specify the render passes with add_pass,
-add geometry, lights and set the camera matrices and execute.
+The [Context](glow/Context.h) class groups rendering into passes with a common
+target, shader, and default render state. Use `start_pass()`, `draw()`, and
+`end_pass()` to render a pass, and `clear()` for explicit buffer clears.
 
-To facilitate state the [Parameters](glow/Parameters.h) provide the means
-to associate uniform variables to values without a specific shader.
+Create and make a native OpenGL 4.6 context current before constructing a Glow
+`Context`, and provide its function resolver in `Context::Specs::resolver`.
+Glow does not create windows or native contexts. Keep the native context current
+while creating, using, or releasing Glow resources, including during destruction.
+See [the common OpenGL requirements](glow/opengl.h) for direct wrapper usage.
+
+Resources created through `Context` are released when it is destroyed, even if
+shared pointers to their wrappers remain.
 
 ## Dependencies
 
-The glow library is built on top of C++17 and builds on top of 
-[The OpenGL Extention Wrangler Library][glew] and [OpenGL Mathematics][glm].
+Glow requires C++23 and [OpenGL Mathematics][glm], and includes a GLAD loader.
+The tests also use SDL3, GoogleTest, and FreeImage.
 
 ## Building
 
@@ -34,13 +40,46 @@ to setup your build environment.
 
 CMake is available, but mostly serves are vcpkg integration.
 
+## Using wrappers without Context
+
+Create and make a native OpenGL context current, then load entry points once
+before using the wrappers directly:
+
+```cpp
+glow::init(resolver);
+auto texture = glow::Texture({.size = {256, 256, 1}});
+```
+
+`glow::init()` is declared in `glow/Context.h`, but does not construct a Context
+or change OpenGL state. `Context` calls it automatically and then configures
+its own managed state. Native context creation and lifetime remain the caller's
+responsibility; wrappers must be destroyed while a compatible context is current.
+
+## Diagnostics
+
+Register one library-wide callback through `glow/trace.h`:
+
+```cpp
+glow::set_trace_func([](GLenum source, GLenum type, GLuint id, GLenum severity, std::string_view message) {
+    std::cerr << message << '\n';
+});
+```
+
+Shader compile/link logs use this sink even without Context. Context installs
+an OpenGL debug callback forwarding driver messages to the same sink; there is
+no per-context trace callback. Registration can change at runtime and returns
+the previous callback. An empty callback discards diagnostics. Callbacks run
+outside the registration lock, may run on driver threads, and must synchronize
+their own mutable state. Callback exceptions are suppressed. `glow::init()`
+still only loads entry points and does not enable debug output.
+
 ## Render state
 
 `Context::Pass::state` supplies draw defaults, grouped into `depth`, `blend`,
 `raster`, and `stencil` settings, plus an RGBA `color_write` mask. A draw can
 supply a complete `state` override; the next draw without an override returns
-to the pass defaults. Context caches the applied state, so callers should not
-modify managed state through raw OpenGL calls.
+to the pass defaults. Use Context rather than raw OpenGL calls to change managed
+state and bindings.
 
 ```cpp
 context.start_pass({
@@ -104,7 +143,6 @@ in `glow-test/input/shaders/pbr/`.
 The glow libary is provided under the MIT license, see [LICENSE.txt](LICENSE.txt)
 for details.
 
-[glew]: http://glew.sourceforge.net/
 [glm]: https://glm.g-truc.net
 [vcpkg]: https://github.com/microsoft/vcpkg
 [vs]: https://visualstudio.microsoft.com/vs/

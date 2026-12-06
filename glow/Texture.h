@@ -32,35 +32,21 @@
 
 namespace glow
 {
-    //! Owning, move-only OpenGL 4.6 texture with immutable storage.
+    //! A 1D, 2D, 3D, or cube-map texture with fixed storage and sampling parameters.
     //!
-    //! Construction allocates storage, configures sampling, and uploads any
-    //! supplied pixels before returning. Source pixels match the storage format:
-    //! 8-/16-bit components use matching byte/short types, 16F uses half floats,
-    //! 32F uses floats, and packed formats use matching packed words. sRGB input
-    //! is encoded bytes. Depth/depth-stencil storage is allocated without pixels.
-    //! No data validation is performed.
-    //!
-    //! Supports 1D, 2D, 3D, and cube-map textures. Storage dimensions, format,
-    //! and sampling parameters are fixed at construction; there is no public
-    //! pixel-update or sampling-update API. Immutable storage does not prevent
-    //! rendering into the texture through a framebuffer.
+    //! Initial pixels are optional; textures can also be rendered into through
+    //! a FrameBuffer. Unsupplied texels are uninitialized.
     //!
     //! Mipmapped filters allocate a complete mip chain. When base pixels are
     //! supplied and no higher levels are supplied explicitly, that chain is
-    //! generated automatically. Explicit higher-level uploads are preserved,
-    //! not regenerated; the caller must supply any required missing levels.
+    //! generated automatically. Supplying any higher level disables automatic
+    //! generation, so all levels needed for sampling must then be supplied.
+    //! For automatic cube-map mip generation, supply all six base faces.
     //!
-    //! All configuration uses direct state access and preserves texture bindings
-    //! and the active texture unit. Pixel uploads use the caller's unpack state,
-    //! including buffer bindings, alignment, row length, and image height.
-    //! Input pointers are not retained. Unsupplied texels remain uninitialized.
-    //! In particular, tightly packed rows may require changing unpack alignment
-    //! from OpenGL's default of four bytes before construction.
-    //!
-    //! Loaded functions and a current OpenGL 4.6 context are required when
-    //! allocating, using, or releasing resources. Default/moved-from/released
-    //! wrappers own nothing and can be destroyed without a context.
+    //! Construction preserves texture bindings and the active texture unit.
+    //! Uploads use the current OpenGL pixel-unpack state, including buffer
+    //! bindings and row alignment. Tightly packed rows may require an unpack
+    //! alignment of one rather than OpenGL's default of four.
     //!
     //! @code
     //! const auto pixel = glm::u8vec4(255, 128, 0, 255);
@@ -101,7 +87,8 @@ namespace glow
         //! 8-/16-bit formats use unsigned normalized components; SNORM uses
         //! signed components. I/UI formats preserve signed/unsigned integers
         //! and require matching integer samplers and Filter::NEAREST.
-        //! F formats use half- or single-precision floating-point components.
+        //! 16F source components are half floats and 32F components are floats.
+        //! sRGB formats take sRGB-encoded unsigned bytes.
         //!
         //! RGB10_A2 and RGB10_A2UI use a 32-bit 2/10/10/10 reversed word;
         //! R11F_G11F_B10F uses a 32-bit 10F/11F/11F reversed word, and RGB9_E5
@@ -199,8 +186,7 @@ namespace glow
         //! With an unpack buffer bound, pixels is a byte offset (including zero).
         struct Upload
         {
-            //! Zero-based mip level. Each spatial axis shrinks by powers of two,
-            //! with a minimum extent of one; cube-face count does not shrink.
+            //! Zero-based mip level.
             GLint                   level  = 0;
             //! Cube maps only; absent uploads all six faces in CubeFace order.
             //! Present selects one face; ignored for non-cube textures.
@@ -210,14 +196,12 @@ namespace glow
             const void*             pixels = nullptr;
         };
 
-        //! Complete texture construction description.
-        //! The caller supplies valid dimensions, matching pixel storage, legal
-        //! mip levels, and parameters supported by the current OpenGL context.
+        //! Texture storage, sampling parameters, and optional initial pixels.
         struct Specs
         {
             //! OpenGL object label; an empty string leaves it unlabeled.
             std::string         label      = {};
-            //! Target used for immutable storage allocation and sampler binding.
+            //! Texture target.
             Type                type       = Type::TEXTURE2D;
             //! GPU storage and source-pixel representation.
             Format              format     = Format::RGBA8;
@@ -227,9 +211,9 @@ namespace glow
             glm::uvec3          size       = glm::uvec3(1);
             //! Combined sampling filter. Integer formats require Filter::NEAREST.
             Filter              filter     = Filter::LINEAR;
-            Wrap                wrap       = Wrap::CLAMP; //!< All axes; clamps to edge.
+            Wrap                wrap       = Wrap::CLAMP; //!< Wrapping for all axes.
             //! Anisotropic filtering ratio, from one to the implementation limit.
-            //! One disables anisotropic filtering; this value is not clamped.
+            //! One disables anisotropic filtering.
             GLfloat             anisotropy = 1.0f;
             //! Optional matching-format base-level pixels covering the whole texture.
             //! Use uploads for separate faces, mip levels, or PBO offset zero.
@@ -241,73 +225,53 @@ namespace glow
             std::vector<Upload> uploads;
         };
 
-        //! Empty wrapper; does not allocate a texture.
+        //! Create an empty texture.
         Texture() = default;
 
-        //! Allocate and initialize a complete texture without binding it.
+        //! Create and initialize a texture without binding it.
         //!
-        //! @param specs storage, fixed sampling parameters, and optional initial pixels
-        //!
-        //! Base pixels are uploaded first, then explicit uploads, followed by
-        //! automatic mip generation when needed. No pointers or references to
-        //! specs are retained. The input data may be released after this returns.
+        //! The input pixel data may be released after construction.
         explicit Texture(const Specs& specs);
 
-        //! Release the owned texture, if any.
+        //! Destroy the texture.
         ~Texture();
 
-        //! Transfer ownership and metadata; leave other empty.
+        //! Move construct a texture.
         Texture(Texture&& other) noexcept;
 
-        //! Release the current texture and take ownership from other.
-        //! Leaves other empty unless assigning to itself.
-        //! @return this wrapper
+        //! Move assign a texture.
         Texture& operator = (Texture&& other) noexcept;
 
-        //! Borrow the native OpenGL name for framebuffer attachment or integration.
-        //! Returns zero for empty, moved-from, or released wrappers. Ownership
-        //! remains with this wrapper; do not delete the returned name separately.
+        //! Get the native OpenGL texture name, or zero for an empty texture.
         GLuint     get_handle() const noexcept;
 
-        //! Recorded base-level dimensions, without querying OpenGL.
+        //! Get the base-level dimensions.
         //! Cube maps report (width, height, 6); unused axes are one for 1D/2D.
-        //! Empty, moved-from, and released wrappers report (0, 0, 0).
+        //! Empty textures report (0, 0, 0).
         glm::uvec3 get_size() const noexcept;
 
-        //! Allocated level count, derived from dimensions, filter, and uploads.
-        //! Mipmapped filters allocate 1 + floor(log2(largest spatial dimension))
-        //! levels. Otherwise one level is allocated, extended to include any
-        //! explicit mip uploads. Cube faces are not a spatial dimension.
-        //! This reports allocated storage, not initialized contents or the
-        //! GL_TEXTURE_MAX_LEVEL index. Empty wrappers report zero.
+        //! Get the number of mip levels, including the base level.
+        //! Mipmapped filters provide a full chain; other filters provide enough
+        //! levels for explicit uploads, or one if none are supplied.
+        //! The count includes uninitialized levels; empty textures report zero.
         GLsizei    get_mipmap_levels() const noexcept;
 
         //! Regenerate allocated mip levels from the current base-level contents.
         //!
-        //! Useful after rendering into the base level; initialize all six base
-        //! faces of a cube map before calling. Replaces existing lower-level
-        //! contents, including explicitly uploaded or prefiltered mip levels.
-        //! Does not allocate storage, change sampling parameters, or bind textures.
-        //! A texture with only one allocated level has no lower levels to generate.
-        //! @pre This wrapper owns a texture with a format supporting mip generation,
-        //!      and a compatible OpenGL context is current.
+        //! Useful after rendering into the base level. For cube maps, initialize
+        //! all six base faces first. Replaces existing higher-level contents,
+        //! including explicitly uploaded or prefiltered levels.
         void generate_mipmaps() const noexcept;
 
         //! Bind to a zero-based sampler unit without changing the active unit.
         //!
         //! @param unit texture-unit index, not GL_TEXTURE0 + index
-        //! @pre This wrapper owns a texture.
         //!
-        //! Replaces that unit's binding for this target and leaves it bound.
         //! Does not set a shader sampler uniform; that uniform must refer to
         //! the same unit. Context::draw() assigns units for named textures.
         void bind(GLuint unit) const noexcept;
 
-        //! Delete the texture and reset metadata. Safe to call repeatedly.
-        //! Leaves get_handle(), get_size(), and get_mipmap_levels() at zero.
-        //! A released wrapper must receive another texture by move assignment
-        //! before it can be bound again. A current context is needed only if
-        //! this wrapper still owns a texture.
+        //! Release the texture, leaving an empty texture.
         void release() noexcept;
 
     private:

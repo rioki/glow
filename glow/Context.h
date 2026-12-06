@@ -24,7 +24,6 @@
 
 #include <optional>
 #include <string_view>
-#include <functional>
 #include <memory>
 
 #include <glm/glm.hpp>
@@ -33,24 +32,43 @@
 #include "Shader.h"
 #include "VertexBuffer.h"
 #include "Texture.h"
+#include "trace.h"
 #include "FrameBuffer.h"
 #include <array>
 
 namespace glow
 {
+    //! Load OpenGL entry points for an already-current native context.
+    //! Does not create a context, change render state, or install debug callbacks.
+    //! Call before using wrappers directly without constructing Context.
+    //! @throws std::runtime_error if OpenGL entry points cannot be loaded
+    GLOW_API void init(GLADloadproc resolver);
+
+    //! Render passes, draw state, and resource creation for a native OpenGL context.
+    //!
+    //! Use start_pass(), draw(), and end_pass() to render with a common target
+    //! and shader. Change managed state through Context rather than raw OpenGL
+    //! calls, including viewport, scissor, framebuffer, program, and vertex-array
+    //! bindings. Seamless cube-map filtering is enabled at construction.
+    //! OpenGL debug output is routed through the library-wide set_trace_func() sink.
+    //!
+    //! Resources created through this Context have their OpenGL resources
+    //! released when it is destroyed, even if shared pointers to them remain.
+    //! The native OpenGL context must outlive this object.
     class GLOW_API Context
     {
     public:
 
-        using TraceFunc = std::function<void (GLenum, GLenum, GLuint, GLenum, const std::string_view)>;
-
+        //! Function loading and pass debug annotations.
         struct Specs
         {
+            //! Resolver used to load OpenGL functions.
             GLADloadproc resolver = nullptr;
-            TraceFunc    trace;
+            //! Label render passes with OpenGL debug groups using Pass::id.
             bool         debug_groups = false;
         };
 
+        //! A framebuffer-pixel rectangle with a lower-left origin.
         struct Viewport
         {
             glm::uvec2 position = glm::uvec2(0u);
@@ -59,6 +77,7 @@ namespace glow
             bool operator == (const Viewport&) const = default;
         };
 
+        //! Clear values; absent entries leave the corresponding buffers unchanged.
         struct ClearConfig
         {
             std::optional<glm::vec4> color = std::nullopt;
@@ -143,13 +162,12 @@ namespace glow
         {
             bool        test    = true;
             CompareFunc compare = CompareFunc::LESS_EQUAL;
-            //! OpenGL only writes depth when testing is enabled; use ALWAYS for unconditional writes.
             bool        write   = true;
 
             bool operator == (const DepthState&) const = default;
         };
 
-        //! Applies to all color attachments. Separate factors/equations support premultiplied alpha.
+        //! Blending applied to all color attachments.
         struct BlendState
         {
             bool          enabled        = true;
@@ -199,7 +217,7 @@ namespace glow
             bool operator == (const StencilState&) const = default;
         };
 
-        //! Draw state managed by Context; callers must not change it through raw GL.
+        //! Render settings used as pass defaults or a complete per-draw override.
         struct RenderState
         {
             DepthState         depth;
@@ -212,12 +230,15 @@ namespace glow
             bool operator == (const RenderState&) const = default;
         };
 
+        //! A rendering destination, shader, uniforms, and default draw state.
         struct Pass
         {
+            //! Label used when debug groups are enabled.
             std::string                          id               = "Unnamed Pass";
             //! Null renders to the window framebuffer.
             std::shared_ptr<FrameBuffer>         target;
             std::shared_ptr<Shader>              shader;
+            //! Uniform values applied once at pass start.
             std::map<std::string, Shader::Value> uniforms;
             //! Defaults applied at pass start and to draws without an override.
             RenderState                          state;
@@ -230,18 +251,26 @@ namespace glow
             bool                                 framebuffer_srgb = false;
         };
 
+        //! Geometry and shader parameters for one draw within a pass.
         struct DrawCall
         {
             std::shared_ptr<VertexBuffer>                     mesh;
+            //! Updates to the pass shader; values persist until set again.
             std::map<std::string, Shader::Value>              uniforms;
             //! Textures indexed by sampler uniform name; draw assigns texture units.
+            //! Supply all textures needed by this draw, since units are reassigned each time.
             std::map<std::string, std::shared_ptr<Texture>>   textures;
             //! Complete override for this draw only; absent uses the pass defaults.
             std::optional<RenderState>                        state;
         };
 
+        //! Load OpenGL functions and initialize rendering state in the current context.
+        //! Retains the viewport and applies default render state, scissor,
+        //! depth-range, and framebuffer-sRGB settings.
+        //! @throws std::runtime_error if OpenGL functions cannot be loaded
         Context(Specs specs);
 
+        //! Release resources created through this context and remove its debug callback.
         ~Context();
 
         //! Bind a destination, including within a pass. Null selects the window framebuffer.
@@ -251,35 +280,43 @@ namespace glow
 
         //! Change the active viewport immediately, without changing the target.
         void set_viewport(Viewport value);
-        //! Current active viewport, initially captured from OpenGL at construction.
+        //! Get the active viewport, initially captured from OpenGL at construction.
         const Viewport& get_viewport() const;
 
         //! Clear selected buffers independently of draw-state write masks.
-        //! Restores the applied render state after clearing.
+        //! Respects the active scissor and preserves the draw-state write masks.
         void clear(ClearConfig config);
 
+        //! Compile and link a shader program.
+        //! @throws std::runtime_error if compilation or linking fails
         std::shared_ptr<Shader> compile(Shader::Code code);
 
+        //! Upload vertex attributes and index sets.
         std::shared_ptr<VertexBuffer> upload_vertex_buffer(const VertexBuffer::Data& data);
-        //! Construct a complete texture; release its GL resources when this context dies.
+        //! Create a texture with optional initial pixels.
         std::shared_ptr<Texture> upload_texture(const Texture::Specs& specs);
-        //! Construct a framebuffer; release it before tracked textures at context destruction.
-        //! Embedded texture specifications are created and tracked through upload_texture().
+        //! Create a framebuffer and any textures specified by Texture::Specs entries.
+        //! Such textures are also released when this context is destroyed;
+        //! supplied texture pointers retain their existing lifetime policy.
         std::shared_ptr<FrameBuffer> create_frame_buffer(const FrameBuffer::Specs& specs);
 
+        //! Begin a pass, binding its target and shader and applying its settings.
+        //! Clears are explicit; call clear() when needed. Passes must not overlap.
         void start_pass(const Pass& pass);
+        //! Draw the mesh's first index set with the active pass shader.
+        //! Uniform values persist until set again rather than reverting to pass
+        //! values. Render-state overrides apply only to this draw, with pass
+        //! defaults used by the next draw without an override.
         void draw(const DrawCall& draw_call);
         //! Finish the pass; unbind offscreen targets and disable scissor.
         //! The active viewport and other managed state remain applied.
         void end_pass();
 
-        void trace(GLenum source, GLenum type, GLuint id, GLenum severity, const std::string_view message) const;
-
+        //! Forward a diagnostic to the configured callback, if any.
     private:
         void apply_state(const RenderState& state);
 
         const bool                      debug_groups;
-        const TraceFunc                 trace_func;
 
         Viewport                        current_viewport;
         std::shared_ptr<FrameBuffer>    current_target;

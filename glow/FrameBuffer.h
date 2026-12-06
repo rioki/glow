@@ -31,22 +31,11 @@
 
 namespace glow
 {
-    //! Owning, move-only OpenGL 4.6 framebuffer with replaceable texture attachments.
+    //! An offscreen render target with replaceable texture attachments.
     //!
-    //! Construction creates or attaches texture storage and configures draw/read
-    //! buffers using direct state access, without changing framebuffer bindings.
-    //! Texture wrappers are kept alive by shared ownership. Their storage must
-    //! remain valid while attached. Replacing an attachment releases only this
-    //! framebuffer's reference to its previous texture.
-    //!
-    //! The caller supplies compatible, renderable attachment formats, valid mip
-    //! levels/layers, and a complete framebuffer configuration. No completeness
-    //! checks or OpenGL error polling are performed.
-    //!
-    //! Loaded functions and a current OpenGL 4.6 context are required when
-    //! creating, attaching, binding, or releasing resources, including destruction and
-    //! move assignment that release an existing framebuffer. Empty wrappers
-    //! can be created and destroyed without a context.
+    //! Attachments can use existing textures or create new ones from Texture::Specs.
+    //! Construction and attachment changes preserve framebuffer bindings.
+    //! Framebuffer completeness is not checked.
     //!
     //! @code
     //! auto target = glow::FrameBuffer({
@@ -74,10 +63,7 @@ namespace glow
             Layer                                                 layer;
         };
 
-        //! Complete initial configuration. Null depth/stencil texture pointers mean
-        //! no attachment; use either depth_stencil or separate depth/stencil.
-        //! Whole cube/3D mip images are layered; other attachments must be
-        //! compatible with that layered configuration or select individual layers.
+        //! Initial attachments; use depth_stencil or separate depth/stencil entries.
         struct Specs
         {
             std::string                  label;
@@ -89,45 +75,39 @@ namespace glow
             Attachment                   depth_stencil;
         };
 
-        //! Empty wrapper; does not allocate an OpenGL framebuffer.
+        //! Create an empty framebuffer.
         FrameBuffer() = default;
 
-        //! Allocate and configure all attachments without binding the framebuffer.
-        //! Texture::Specs entries are constructed immediately; shared pointers
-        //! reuse existing textures. Construction data is not retained.
+        //! Create a framebuffer with the specified attachments without binding it.
         //! Depth-only/stencil-only configurations disable color draw/read buffers.
         explicit FrameBuffer(const Specs& specs);
 
-        //! Release the owned framebuffer and its references to attached textures.
+        //! Destroy the framebuffer.
         ~FrameBuffer();
 
-        //! Transfer ownership and attachment references; leave other empty.
+        //! Move construct a framebuffer.
         FrameBuffer(FrameBuffer&& other) noexcept;
-        //! Release the current framebuffer and take ownership from other.
-        //! Leaves other empty unless assigning to itself. Returns this wrapper.
+        //! Move assign a framebuffer.
         FrameBuffer& operator = (FrameBuffer&& other) noexcept;
 
-        //! Borrow the native framebuffer name; zero for an empty wrapper.
+        //! Get the native OpenGL framebuffer name, or zero for an empty framebuffer.
         GLuint get_handle() const noexcept;
         //! Effective width/height: the minimum mip dimensions of all attachments.
-        //! Empty wrappers report (0, 0). Does not query OpenGL.
+        //! Framebuffers without attachments report (0, 0).
         glm::uvec2 get_size() const noexcept;
 
-        //! Attached textures, whether created internally or supplied by the caller.
-        //! Return nullptr when that point is detached. Returned shared ownership
-        //! keeps a texture alive even if its attachment is later replaced.
+        //! Get an attached texture, or nullptr if that attachment is absent.
         //! A combined depth/stencil attachment is returned by both depth and
         //! stencil getters.
+        //! @{
         std::shared_ptr<Texture> get_color_texture(GLuint slot = 0) const;
         std::shared_ptr<Texture> get_depth_texture() const;
         std::shared_ptr<Texture> get_stencil_texture() const;
+        //! @}
 
-        //! Replace an attachment without binding the framebuffer or reallocating
-        //! texture storage. nullptr detaches it. Layer selects a cube face or 3D
-        //! slice; omit it for the whole mip image. Size and color routing update
-        //! automatically. Change dimensions between Context passes so the next
-        //! start_pass() can select the new viewport.
-        //! @pre This wrapper owns a framebuffer.
+        //! Replace an attachment, or detach it with nullptr.
+        //! Layer selects a cube face or 3D slice; omit it for the whole mip image.
+        //! Size and color routing update automatically, but the viewport is unchanged.
         //! @{
         void attach(GLuint slot, std::shared_ptr<Texture> texture, GLint level = 0, Layer layer = {});
         void attach_depth(std::shared_ptr<Texture> texture, GLint level = 0, Layer layer = {});
@@ -136,11 +116,9 @@ namespace glow
         //! @}
 
         //! Bind for drawing and reading; does not change the viewport.
-        //! @pre This wrapper owns a framebuffer.
         void bind() const noexcept;
 
-        //! Delete the framebuffer, drop texture references, and reset its size.
-        //! Does not call Texture::release() on attachments. Safe to repeat.
+        //! Release the framebuffer, leaving it empty; shared textures remain usable.
         void release() noexcept;
 
     private:

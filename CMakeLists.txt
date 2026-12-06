@@ -19,7 +19,7 @@ set(GLOW_HEADERS
     glow/FrameBuffer.h
     glow/Shader.h
     glow/Texture.h
-    glow/util.h
+    glow/trace.h
     glow/VertexBuffer.h
     glow/glad.h
     glow/khrplatform.h
@@ -30,7 +30,7 @@ add_library(glow
     glow/FrameBuffer.cpp
     glow/Shader.cpp
     glow/Texture.cpp
-    glow/util.cpp
+    glow/trace.cpp
     glow/VertexBuffer.cpp
     glow/glad.cpp
     glow/Context.cpp
@@ -53,6 +53,7 @@ add_executable(glow-test
     glow-test/test_pbr.cpp
     glow-test/test_shader.cpp
     glow-test/test_texture.cpp
+    glow-test/test_trace.cpp
 )
 target_link_libraries(glow-test PRIVATE
     glow

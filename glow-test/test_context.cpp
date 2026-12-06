@@ -23,7 +23,6 @@
 #include <glow/Texture.h>
 
 #include <array>
-#include <iostream>
 
 #include <gtest/gtest.h>
 #include <glm/gtc/matrix_transform.hpp>
@@ -32,20 +31,41 @@
 #include "Window.h"
 
 const auto RESOLVER = reinterpret_cast<GLADloadproc>(SDL_GL_GetProcAddress);
-const auto TRACE    = [] (GLenum source, GLenum type, GLuint id, GLenum severity, const std::string_view message) {
-    if (severity != GL_DEBUG_SEVERITY_NOTIFICATION)
-    {
-        std::cerr << message << std::endl;
-    }
-};
 
+
+TEST(context, init_without_context)
+{
+    auto window = glow::test::Window();
+    glow::init(RESOLVER);
+
+    // Bootstrap must leave the native context's default state alone.
+    for (const auto capability : {GL_BLEND, GL_DEPTH_TEST, GL_STENCIL_TEST, GL_CULL_FACE, GL_SCISSOR_TEST, GL_FRAMEBUFFER_SRGB, GL_TEXTURE_CUBE_MAP_SEAMLESS, GL_DEBUG_OUTPUT})
+    {
+        EXPECT_EQ(glIsEnabled(capability), GL_FALSE);
+    }
+    auto depth_write = GLboolean{};
+    glGetBooleanv(GL_DEPTH_WRITEMASK, &depth_write);
+    EXPECT_EQ(depth_write, GL_TRUE);
+
+    const auto pixels = std::array<glm::u8vec4, 4>{
+        glm::u8vec4(255, 0, 0, 255),
+        glm::u8vec4(0, 255, 0, 255),
+        glm::u8vec4(0, 0, 255, 255),
+        glm::u8vec4(255)
+    };
+    auto texture = glow::Texture({.size = {2, 2, 1}, .pixels = pixels.data()});
+    EXPECT_EQ(glIsTexture(texture.get_handle()), GL_TRUE);
+    auto uploaded = std::array<glm::u8vec4, 4>();
+    glGetTextureImage(texture.get_handle(), 0, GL_RGBA, GL_UNSIGNED_BYTE, sizeof(uploaded), uploaded.data());
+    EXPECT_EQ(uploaded, pixels);
+    EXPECT_EQ(glGetError(), GL_NO_ERROR);
+}
 
 TEST(context, clear_screen)
 {
     auto window = glow::test::Window();
     auto context = glow::Context({
-        .resolver = RESOLVER,
-        .trace    = TRACE
+        .resolver = RESOLVER
     });
 
     context.set_viewport({
@@ -93,8 +113,7 @@ TEST(context, render_rectangle)
 {
     auto window = glow::test::Window();
     auto context = glow::Context({
-        .resolver = RESOLVER,
-        .trace    = TRACE
+        .resolver = RESOLVER
     });
 
     using enum glow::Shader::Type;
@@ -198,8 +217,7 @@ TEST(context, render_texture)
 
     auto window = glow::test::Window();
     auto context = glow::Context({
-        .resolver = RESOLVER,
-        .trace    = TRACE
+        .resolver = RESOLVER
     });
 
     using enum glow::Shader::Type;
@@ -280,7 +298,7 @@ TEST(context, render_texture)
 TEST(context, pass_and_draw_state)
 {
     auto window  = glow::test::Window();
-    auto context = glow::Context({.resolver = RESOLVER, .trace = TRACE});
+    auto context = glow::Context({.resolver = RESOLVER});
     auto target = context.create_frame_buffer({
         .colors = {{0, {glow::Texture::Specs{.size = {4, 4, 1}}}}},
         .depth = {glow::Texture::Specs{
@@ -430,7 +448,7 @@ TEST(context, pass_and_draw_state)
 TEST(context, pass_output_state_and_clear)
 {
     auto window  = glow::test::Window();
-    auto context = glow::Context({.resolver = RESOLVER, .trace = TRACE});
+    auto context = glow::Context({.resolver = RESOLVER});
     EXPECT_EQ(glIsEnabled(GL_TEXTURE_CUBE_MAP_SEAMLESS), GL_TRUE);
     auto depth_stencil = context.upload_texture({
         .format = glow::Texture::Format::DEPTH32F_STENCIL8,
@@ -532,8 +550,7 @@ TEST(context, render_frame_buffer)
 
     {
         auto context = glow::Context({
-            .resolver = RESOLVER,
-            .trace    = TRACE
+            .resolver = RESOLVER
         });
         const auto resolution  = window.get_resolution();
         const auto target_size = glm::uvec2(96, 64);
@@ -672,7 +689,7 @@ TEST(context, render_frame_buffer)
 TEST(context, mutable_pass_target_and_viewport)
 {
     auto window  = glow::test::Window();
-    auto context = glow::Context({.resolver = RESOLVER, .trace = TRACE});
+    auto context = glow::Context({.resolver = RESOLVER});
     auto target = context.create_frame_buffer({
         .colors = {{0, {
             .texture = glow::Texture::Specs{
@@ -780,7 +797,7 @@ TEST(context, render_cube_map_and_swap_attachments)
     auto cube_handle = GLuint{0};
 
     {
-        auto context = glow::Context({.resolver = RESOLVER, .trace = TRACE});
+        auto context = glow::Context({.resolver = RESOLVER});
         context.set_viewport({.size = window.get_resolution()});
         auto target = context.create_frame_buffer({
             .colors = {{0, {

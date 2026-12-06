@@ -29,7 +29,7 @@
 
 #include <glm/gtc/type_ptr.hpp>
 
-#include "tinyformat.h"
+#include "trace.h"
 
 namespace glow
 {
@@ -86,7 +86,9 @@ namespace glow
         if (length > 0)
         {
             auto log = std::string(length, '\0');
-            glGetShaderInfoLog(shader, length, nullptr, log.data());
+            auto written = GLsizei{0};
+            glGetShaderInfoLog(shader, length, &written, log.data());
+            log.resize(written);
             return log;
         }
         return {};
@@ -100,7 +102,9 @@ namespace glow
         if (length > 0)
         {
             auto log = std::string(length, '\0');
-            glGetProgramInfoLog(program, length, nullptr, log.data());
+            auto written = GLsizei{0};
+            glGetProgramInfoLog(program, length, &written, log.data());
+            log.resize(written);
             return log;
         }
         return {};
@@ -150,14 +154,18 @@ namespace glow
             glShaderSource(handle, static_cast<GLsizei>(code.size()), code.data(), nullptr);
             glCompileShader(handle);
 
-            auto info_log = get_shader_log(handle);
-            if (info_log.empty() == false)
-            {
-                tfm::printf("%s\n", info_log);
-            }
-
             auto success = GLint{0};
             glGetShaderiv(handle, GL_COMPILE_STATUS, &success);
+            const auto info_log = get_shader_log(handle);
+            if (info_log.empty() == false)
+            {
+                const GLenum source   = GL_DEBUG_SOURCE_SHADER_COMPILER;
+                const GLenum type     = success ? GL_DEBUG_TYPE_OTHER : GL_DEBUG_TYPE_ERROR;
+                const GLuint id       = handle;
+                const GLenum severity = success ? GL_DEBUG_SEVERITY_MEDIUM : GL_DEBUG_SEVERITY_HIGH;
+                trace(source, type, id, severity, info_log);
+            }
+
             return success;
         }
 
@@ -216,14 +224,17 @@ namespace glow
 
             glLinkProgram(handle);
 
-            auto info_log = get_program_log(handle);
-            if (info_log.empty() == false)
-            {
-                tfm::printf("%s\n", info_log);
-            }
-
             auto success = GLint{0};
             glGetProgramiv(handle, GL_LINK_STATUS, &success);
+            const auto info_log = get_program_log(handle);
+            if (info_log.empty() == false)
+            {
+                const GLenum source   = GL_DEBUG_SOURCE_SHADER_COMPILER;
+                const GLenum type     = success ? GL_DEBUG_TYPE_OTHER : GL_DEBUG_TYPE_ERROR;
+                const GLuint id       = handle;
+                const GLenum severity = success ? GL_DEBUG_SEVERITY_MEDIUM : GL_DEBUG_SEVERITY_HIGH;
+                trace(source, type, id, severity, info_log);
+            }
 
             for (const auto& stage : stages)
             {
