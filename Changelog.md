@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-06
+
+### Added
+
+- Added static library builds with `BUILD_SHARED_LIBS=OFF`, including automatic
+  propagation of `GLOW_STATIC` to CMake consumers. Shared builds remain the default.
+
+### Changed
+
+- Replaced vendored GLAD with vcpkg's `glad[gl-api-46]` dependency.
+- Marked macOS as unsupported in the vcpkg manifest because Glow requires OpenGL 4.6.
+
+### Fixed
+
+- Initialized the test executable's own GLAD function table for direct OpenGL
+  calls when using static GLAD alongside the shared Glow library on Windows.
+- Fixed vcpkg binary caching in Linux CI builds.
+
 ## [0.3.0] - 2026-12-06
 
 This release modernizes Glow around OpenGL 4.6 and introduces a
@@ -101,7 +119,8 @@ This release contains breaking API changes.
 - added the FrameBuffer wrapper
 - added GL error utilities clear_errors, get_error
 
-[Unreleased]: https://github.com/rioki/glow/compare/v0.3.0...master
+[Unreleased]: https://github.com/rioki/glow/compare/v0.3.1...master
+[0.3.1]: https://github.com/rioki/glow/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/rioki/glow/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/rioki/glow/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/rioki/glow/compare/v0.1.0...v0.2.0
