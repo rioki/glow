@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        triplet: [x86-windows, x64-windows, x64-linux]
+        triplet: [x86-windows, x64-windows, x64-linux, arm64-linux]
         configuration: [debug, release]
         include:
           - triplet: x86-windows
@@ -24,6 +24,8 @@ jobs:
             system: windows-latest
           - triplet: x64-linux
             system: ubuntu-24.04
+          - triplet: arm64-linux
+            system: ubuntu-24.04-arm
     runs-on: ${{ matrix.system }}
     env:
       VCPKG_DEFAULT_TRIPLET: ${{ matrix.triplet }}
