@@ -21,6 +21,8 @@
 
 #include "VertexBuffer.h"
 
+#include <glad/glad.h>
+
 #include <cassert>
 #include <type_traits>
 #include <utility>
@@ -95,7 +97,7 @@ namespace glow
         }
     }
 
-    GLenum topology(VertexBuffer::FaceType type)
+    static GLenum togl(VertexBuffer::FaceType type)
     {
         using enum VertexBuffer::FaceType;
         switch (type)
@@ -114,9 +116,8 @@ namespace glow
             return GL_TRIANGLE_STRIP;
         case TRIANGLE_FAN:
             return GL_TRIANGLE_FAN;
-        default:
-            std::unreachable();
         }
+        std::unreachable();
     }
 
     template <typename T>
@@ -132,7 +133,7 @@ namespace glow
             using T = std::decay_t<decltype(values)>;
             if constexpr (std::is_same_v<T, VertexBuffer::ExplicitIndexData>)
             {
-                const auto mode = topology(values.type);
+                const auto mode = togl(values.type);
                 std::visit([&](const auto& flat) { visitor(mode, flat); }, values.values);
             }
             else if constexpr (std::is_same_v<typename T::value_type, std::uint32_t>)

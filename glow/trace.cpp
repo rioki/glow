@@ -21,6 +21,8 @@
 
 #include "trace.h"
 
+#include <glad/glad.h>
+
 #include <memory>
 #include <mutex>
 #include <utility>

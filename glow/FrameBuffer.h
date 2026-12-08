@@ -51,15 +51,15 @@ namespace glow
     {
     public:
         //! Absent selects a whole mip image; CubeFace selects a cube face and
-        //! GLint selects a 3D slice. Whole cube/3D images are layered attachments.
-        using Layer = std::variant<std::monostate, Texture::CubeFace, GLint>;
+        //! int selects a 3D slice. Whole cube/3D images are layered attachments.
+        using Layer = std::variant<std::monostate, Texture::CubeFace, int>;
 
         //! Initial attachment. A Texture::Specs creates a new texture; a shared
         //! pointer reuses existing storage. Null pointers mean no attachment.
         struct Attachment
         {
             std::variant<std::shared_ptr<Texture>, Texture::Specs> texture;   //!< Existing texture or specifications for new storage; null detaches.
-            GLint                                                 level = 0; //!< Zero-based mip level to attach.
+            int                                                   level = 0; //!< Zero-based mip level to attach.
             Layer                                                 layer;     //!< Cube face, 3D slice, or the whole mip image when absent.
         };
 
@@ -69,7 +69,7 @@ namespace glow
             std::string                  label; //!< OpenGL object label; empty leaves the framebuffer unlabeled.
             //! Color attachment indices also select fragment-output locations.
             //! Missing indices are disabled; the first color is the read buffer.
-            std::map<GLuint, Attachment> colors;
+            std::map<unsigned int, Attachment> colors;
             Attachment                   depth;         //!< Separate depth attachment; omit when using depth_stencil.
             Attachment                   stencil;       //!< Separate stencil attachment; omit when using depth_stencil.
             Attachment                   depth_stencil; //!< Combined depth/stencil attachment; omit when using separate entries.
@@ -91,7 +91,7 @@ namespace glow
         FrameBuffer& operator = (FrameBuffer&& other) noexcept;
 
         //! Get the native OpenGL framebuffer name, or zero for an empty framebuffer.
-        GLuint get_handle() const noexcept;
+        unsigned int get_handle() const noexcept;
         //! Effective width/height: the minimum mip dimensions of all attachments.
         //! Framebuffers without attachments report (0, 0).
         glm::uvec2 get_size() const noexcept;
@@ -100,7 +100,7 @@ namespace glow
         //! A combined depth/stencil attachment is returned by both depth and
         //! stencil getters.
         //! @{
-        std::shared_ptr<Texture> get_color_texture(GLuint slot = 0) const;
+        std::shared_ptr<Texture> get_color_texture(unsigned int slot = 0) const;
         std::shared_ptr<Texture> get_depth_texture() const;
         std::shared_ptr<Texture> get_stencil_texture() const;
         //! @}
@@ -109,10 +109,10 @@ namespace glow
         //! Layer selects a cube face or 3D slice; omit it for the whole mip image.
         //! Size and color routing update automatically, but the viewport is unchanged.
         //! @{
-        void attach(GLuint slot, std::shared_ptr<Texture> texture, GLint level = 0, Layer layer = {});
-        void attach_depth(std::shared_ptr<Texture> texture, GLint level = 0, Layer layer = {});
-        void attach_stencil(std::shared_ptr<Texture> texture, GLint level = 0, Layer layer = {});
-        void attach_depth_stencil(std::shared_ptr<Texture> texture, GLint level = 0, Layer layer = {});
+        void attach(unsigned int slot, std::shared_ptr<Texture> texture, int level = 0, Layer layer = {});
+        void attach_depth(std::shared_ptr<Texture> texture, int level = 0, Layer layer = {});
+        void attach_stencil(std::shared_ptr<Texture> texture, int level = 0, Layer layer = {});
+        void attach_depth_stencil(std::shared_ptr<Texture> texture, int level = 0, Layer layer = {});
         //! @}
 
         //! Bind for drawing and reading; does not change the viewport.
@@ -125,18 +125,18 @@ namespace glow
         struct BoundAttachment
         {
             std::shared_ptr<Texture> texture;
-            GLint                    level = 0;
+            int                      level = 0;
             Layer                    layer;
         };
 
-        void set_attachment(GLenum point, std::shared_ptr<Texture> texture, GLint level, Layer layer);
-        std::shared_ptr<Texture> get_texture(GLenum point) const;
+        void set_attachment(unsigned int point, std::shared_ptr<Texture> texture, int level, Layer layer);
+        std::shared_ptr<Texture> get_texture(unsigned int point) const;
         void update_size();
         void update_buffers();
 
-        GLuint                           glid = 0;
+        unsigned int                     glid = 0;
         glm::uvec2                       size = glm::uvec2(0);
-        std::map<GLenum, BoundAttachment> attachments;
+        std::map<unsigned int, BoundAttachment> attachments;
 
         FrameBuffer(const FrameBuffer&) = delete;
         FrameBuffer& operator = (const FrameBuffer&) = delete;

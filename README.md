@@ -41,9 +41,15 @@ appropriate OpenGL function resolver.
 #include <glow/Context.h>
 
 auto context = glow::Context({
-    .resolver = reinterpret_cast<GLADloadproc>(SDL_GL_GetProcAddress)
+    .resolver = reinterpret_cast<glow::FunctionResolver>(SDL_GL_GetProcAddress)
 });
 ```
+
+Glow initializes its own OpenGL function loader. This does not guarantee
+initialization of the application's loader. Applications may mix Glow with
+direct OpenGL calls on the same native context, but must initialize their
+own loader for those calls. That loader may be independent of Glow's;
+initializing it alone does not initialize Glow's loader.
 
 Common OpenGL function resolvers include:
 
@@ -56,7 +62,8 @@ Common OpenGL function resolvers include:
 | WGL (Windows) | Custom resolver using `wglGetProcAddress` and `GetProcAddress` |
 
 Applications using native platform APIs or custom OpenGL loaders can
-supply their own resolver compatible with `GLADloadproc`.
+supply their own resolver compatible with `glow::FunctionResolver`
+(`void* (*)(const char*)`).
 
 On Windows, a native WGL resolver must also resolve core OpenGL functions
 exported by `opengl32.dll`, as `wglGetProcAddress` alone is insufficient.
@@ -294,10 +301,10 @@ Glow provides a common callback for OpenGL diagnostics and shader
 compiler messages.
 
 ```cpp
-glow::set_trace_func([](GLenum source,
-                        GLenum type,
-                        GLuint id,
-                        GLenum severity,
+glow::set_trace_func([](unsigned int source,
+                        unsigned int type,
+                        unsigned int id,
+                        unsigned int severity,
                         std::string_view message) {
     std::cerr << message << '\n';
 });

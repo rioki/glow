@@ -21,6 +21,8 @@
 
 #include "Shader.h"
 
+#include <glad/glad.h>
+
 #include <cassert>
 #include <fstream>
 #include <sstream>
@@ -110,6 +112,21 @@ namespace glow
         return {};
     }
 
+    static GLenum togl(Shader::Type value)
+    {
+        using enum Shader::Type;
+        switch (value)
+        {
+        case COMPUTE:         return GL_COMPUTE_SHADER;
+        case VERTEX:          return GL_VERTEX_SHADER;
+        case TESS_CONTROL:    return GL_TESS_CONTROL_SHADER;
+        case TESS_EVALUATION: return GL_TESS_EVALUATION_SHADER;
+        case GEOMETRY:        return GL_GEOMETRY_SHADER;
+        case FRAGMENT:        return GL_FRAGMENT_SHADER;
+        }
+        std::unreachable();
+    }
+
     class ShaderStage
     {
     public:
@@ -117,7 +134,7 @@ namespace glow
 
         ShaderStage(Shader::Type type)
         {
-            handle = glCreateShader(std::to_underlying(type));
+            handle = glCreateShader(togl(type));
         }
 
         ShaderStage(ShaderStage&& rhs) noexcept

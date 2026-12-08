@@ -21,6 +21,7 @@
 
 #include <glow/Context.h>
 
+#include <glad/glad.h>
 #include <glm/gtc/matrix_transform.hpp>
 
 #include "glow_gtest.h"
@@ -28,7 +29,7 @@
 
 namespace
 {
-    const auto RESOLVER = reinterpret_cast<GLADloadproc>(SDL_GL_GetProcAddress);
+    const auto RESOLVER = reinterpret_cast<glow::FunctionResolver>(SDL_GL_GetProcAddress);
 
     const auto QUAD_VERTEX = R"(
         #version 460 core
