@@ -7,6 +7,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-08
+
+### Added
+
+- Added standalone public-header compilation checks and loader initialization tests.
+
+### Changed
+
+- Decoupled public headers from GLAD and OpenGL headers, replacing exposed OpenGL
+  types with standard C++ types and `GLADloadproc` with `glow::FunctionResolver`.
+- Glow enums no longer use OpenGL constant values. Code relying on their numeric
+  values must be updated.
+- Made GLAD a private dependency; shared-library consumers no longer need to
+  find GLAD through the installed CMake package.
+- Clarified that Glow initializes its own OpenGL loader; applications making
+  direct OpenGL calls must initialize their own loader separately.
+
+### Fixed
+
+- Fixed installed headers for static library linkage by generating `glow/config.h`
+  with the library's `GLOW_STATIC` setting.
+- Fixed vcpkg tool fetching and builds on Linux ARM64 CI runners.
+
+### Removed
+
+- Removed the public `glow/opengl.h` header. Applications making direct OpenGL
+  calls must include their own loader's headers.
+
 ## [0.3.1] - 2026-12-06
 
 ### Added
@@ -119,7 +147,8 @@ This release contains breaking API changes.
 - added the FrameBuffer wrapper
 - added GL error utilities clear_errors, get_error
 
-[Unreleased]: https://github.com/rioki/glow/compare/v0.3.1...master
+[Unreleased]: https://github.com/rioki/glow/compare/v0.3.2...master
+[0.3.2]: https://github.com/rioki/glow/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/rioki/glow/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/rioki/glow/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/rioki/glow/compare/v0.2.0...v0.2.1
