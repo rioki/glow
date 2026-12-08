@@ -22,11 +22,121 @@
 #include "Context.h"
 #include "Texture.h"
 
+#include <glad/glad.h>
+
 #include <utility>
 #include <stdexcept>
 
 namespace glow
 {
+    static GLenum togl(Context::CompareFunc value)
+    {
+        using enum Context::CompareFunc;
+        switch (value)
+        {
+        case NEVER:         return GL_NEVER;
+        case LESS:          return GL_LESS;
+        case EQUAL:         return GL_EQUAL;
+        case LESS_EQUAL:    return GL_LEQUAL;
+        case GREATER:       return GL_GREATER;
+        case NOT_EQUAL:     return GL_NOTEQUAL;
+        case GREATER_EQUAL: return GL_GEQUAL;
+        case ALWAYS:        return GL_ALWAYS;
+        }
+        std::unreachable();
+    }
+
+    static GLenum togl(Context::BlendFactor value)
+    {
+        using enum Context::BlendFactor;
+        switch (value)
+        {
+        case ZERO:                     return GL_ZERO;
+        case ONE:                      return GL_ONE;
+        case SRC_COLOR:                return GL_SRC_COLOR;
+        case ONE_MINUS_SRC_COLOR:      return GL_ONE_MINUS_SRC_COLOR;
+        case DST_COLOR:                return GL_DST_COLOR;
+        case ONE_MINUS_DST_COLOR:      return GL_ONE_MINUS_DST_COLOR;
+        case SRC_ALPHA:                return GL_SRC_ALPHA;
+        case ONE_MINUS_SRC_ALPHA:      return GL_ONE_MINUS_SRC_ALPHA;
+        case DST_ALPHA:                return GL_DST_ALPHA;
+        case ONE_MINUS_DST_ALPHA:      return GL_ONE_MINUS_DST_ALPHA;
+        case CONSTANT_COLOR:           return GL_CONSTANT_COLOR;
+        case ONE_MINUS_CONSTANT_COLOR: return GL_ONE_MINUS_CONSTANT_COLOR;
+        case CONSTANT_ALPHA:           return GL_CONSTANT_ALPHA;
+        case ONE_MINUS_CONSTANT_ALPHA: return GL_ONE_MINUS_CONSTANT_ALPHA;
+        case SRC_ALPHA_SATURATE:       return GL_SRC_ALPHA_SATURATE;
+        }
+        std::unreachable();
+    }
+
+    static GLenum togl(Context::BlendEquation value)
+    {
+        using enum Context::BlendEquation;
+        switch (value)
+        {
+        case ADD:              return GL_FUNC_ADD;
+        case SUBTRACT:         return GL_FUNC_SUBTRACT;
+        case REVERSE_SUBTRACT: return GL_FUNC_REVERSE_SUBTRACT;
+        case MIN:              return GL_MIN;
+        case MAX:              return GL_MAX;
+        }
+        std::unreachable();
+    }
+
+    static GLenum togl(Context::CullMode value)
+    {
+        using enum Context::CullMode;
+        switch (value)
+        {
+        case NONE:           return GL_NONE;
+        case FRONT:          return GL_FRONT;
+        case BACK:           return GL_BACK;
+        case FRONT_AND_BACK: return GL_FRONT_AND_BACK;
+        }
+        std::unreachable();
+    }
+
+    static GLenum togl(Context::FrontFace value)
+    {
+        using enum Context::FrontFace;
+        switch (value)
+        {
+        case CLOCKWISE:         return GL_CW;
+        case COUNTER_CLOCKWISE: return GL_CCW;
+        }
+        std::unreachable();
+    }
+
+    static GLenum togl(Context::PolygonMode value)
+    {
+        using enum Context::PolygonMode;
+        switch (value)
+        {
+        case POINT: return GL_POINT;
+        case LINE:  return GL_LINE;
+        case FILL:  return GL_FILL;
+        }
+        std::unreachable();
+    }
+
+    static GLenum togl(Context::StencilOp value)
+    {
+        using enum Context::StencilOp;
+        switch (value)
+        {
+        case KEEP:           return GL_KEEP;
+        case ZERO:           return GL_ZERO;
+        case REPLACE:        return GL_REPLACE;
+        case INCREMENT:      return GL_INCR;
+        case DECREMENT:      return GL_DECR;
+        case INVERT:         return GL_INVERT;
+        case INCREMENT_WRAP: return GL_INCR_WRAP;
+        case DECREMENT_WRAP: return GL_DECR_WRAP;
+        }
+        std::unreachable();
+    }
+
     template <typename T>
     auto track(std::vector<std::weak_ptr<T>>& registry, std::shared_ptr<T> resource)
     {
@@ -51,7 +161,7 @@ namespace glow
         registry.clear();
     }
 
-    void init(GLADloadproc resolver)
+    void init(FunctionResolver resolver)
     {
         if (!gladLoadGLLoader(resolver))
         {
@@ -216,9 +326,9 @@ namespace glow
 
     void set_stencil_face(GLenum face, const Context::StencilFaceState& state)
     {
-        glStencilFuncSeparate(face, std::to_underlying(state.compare), state.reference, state.read_mask);
+        glStencilFuncSeparate(face, togl(state.compare), state.reference, state.read_mask);
         glStencilMaskSeparate(face, state.write_mask);
-        glStencilOpSeparate(face, std::to_underlying(state.fail), std::to_underlying(state.depth_fail), std::to_underlying(state.pass));
+        glStencilOpSeparate(face, togl(state.fail), togl(state.depth_fail), togl(state.pass));
     }
 
     void Context::apply_state(const RenderState& state)
@@ -226,15 +336,15 @@ namespace glow
         if (!applied_state || applied_state->depth != state.depth)
         {
             set_capability(GL_DEPTH_TEST, state.depth.test);
-            glDepthFunc(std::to_underlying(state.depth.compare));
+            glDepthFunc(togl(state.depth.compare));
             glDepthMask(state.depth.write);
         }
         if (!applied_state || applied_state->blend != state.blend)
         {
             const auto& blend = state.blend;
             set_capability(GL_BLEND, blend.enabled);
-            glBlendFuncSeparate(std::to_underlying(blend.src_rgb), std::to_underlying(blend.dst_rgb), std::to_underlying(blend.src_alpha), std::to_underlying(blend.dst_alpha));
-            glBlendEquationSeparate(std::to_underlying(blend.equation_rgb), std::to_underlying(blend.equation_alpha));
+            glBlendFuncSeparate(togl(blend.src_rgb), togl(blend.dst_rgb), togl(blend.src_alpha), togl(blend.dst_alpha));
+            glBlendEquationSeparate(togl(blend.equation_rgb), togl(blend.equation_alpha));
             glBlendColor(blend.constant.r, blend.constant.g, blend.constant.b, blend.constant.a);
         }
         if (!applied_state || applied_state->raster != state.raster)
@@ -243,10 +353,10 @@ namespace glow
             set_capability(GL_CULL_FACE, raster.cull != CullMode::NONE);
             if (raster.cull != CullMode::NONE)
             {
-                glCullFace(std::to_underlying(raster.cull));
+                glCullFace(togl(raster.cull));
             }
-            glFrontFace(std::to_underlying(raster.front_face));
-            glPolygonMode(GL_FRONT_AND_BACK, std::to_underlying(raster.polygon_mode));
+            glFrontFace(togl(raster.front_face));
+            glPolygonMode(GL_FRONT_AND_BACK, togl(raster.polygon_mode));
             set_capability(GL_DEPTH_CLAMP, raster.depth_clamp);
             set_capability(GL_POLYGON_OFFSET_FILL, raster.depth_bias);
             set_capability(GL_POLYGON_OFFSET_LINE, raster.depth_bias);

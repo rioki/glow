@@ -21,6 +21,8 @@
 
 #include "FrameBuffer.h"
 
+#include <glad/glad.h>
+
 #include <cassert>
 #include <type_traits>
 #include <utility>
@@ -28,6 +30,21 @@
 
 namespace glow
 {
+    static GLint togl(Texture::CubeFace face)
+    {
+        using enum Texture::CubeFace;
+        switch (face)
+        {
+        case XPOS: return 0;
+        case XNEG: return 1;
+        case YPOS: return 2;
+        case YNEG: return 3;
+        case ZPOS: return 4;
+        case ZNEG: return 5;
+        }
+        std::unreachable();
+    }
+
     std::shared_ptr<Texture> frame_buffer_texture(const FrameBuffer::Attachment& attachment)
     {
         if (const auto texture = std::get_if<std::shared_ptr<Texture>>(&attachment.texture))
@@ -176,10 +193,15 @@ namespace glow
                 {
                     glNamedFramebufferTexture(glid, point, handle, attachment.level);
                 }
+                else if constexpr (std::is_same_v<decltype(selected_layer), Texture::CubeFace>)
+                {
+                    glNamedFramebufferTextureLayer(glid, point, handle,
+                                                   attachment.level, togl(selected_layer));
+                }
                 else
                 {
                     glNamedFramebufferTextureLayer(glid, point, handle,
-                                                   attachment.level, static_cast<GLint>(selected_layer));
+                                                   attachment.level, selected_layer);
                 }
             }, attachment.layer);
         }

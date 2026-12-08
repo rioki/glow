@@ -29,8 +29,6 @@
 
 #include <glm/glm.hpp>
 
-#include "opengl.h"
-
 namespace glow
 {
     //! Load GLSL source, recursively expanding lines starting with #include ".
@@ -51,7 +49,7 @@ namespace glow
     {
     public:
         //! Values accepted by Shader::set_uniform.
-        using Value = std::variant<bool, GLint, GLuint, float, double,
+        using Value = std::variant<bool, int, unsigned int, float, double,
                                    glm::ivec2, glm::uvec2, glm::vec2,
                                    glm::ivec3, glm::uvec3, glm::vec3,
                                    glm::ivec4, glm::uvec4, glm::vec4,
@@ -65,14 +63,14 @@ namespace glow
 
 
         //! GLSL shader stage.
-        enum class Type : GLenum
+        enum class Type
         {
-            COMPUTE         = GL_COMPUTE_SHADER,         //!< Compute dispatch; cannot be linked with graphics stages.
-            VERTEX          = GL_VERTEX_SHADER,          //!< Process vertex attributes and produce clip-space positions.
-            TESS_CONTROL    = GL_TESS_CONTROL_SHADER,    //!< Process patch control points and set tessellation levels.
-            TESS_EVALUATION = GL_TESS_EVALUATION_SHADER, //!< Evaluate generated vertices within tessellated patches.
-            GEOMETRY        = GL_GEOMETRY_SHADER,        //!< Process input primitives and optionally emit new primitives.
-            FRAGMENT        = GL_FRAGMENT_SHADER        //!< Shade rasterized fragments and produce framebuffer outputs.
+            COMPUTE,         //!< Compute dispatch; cannot be linked with graphics stages.
+            VERTEX,          //!< Process vertex attributes and produce clip-space positions.
+            TESS_CONTROL,    //!< Process patch control points and set tessellation levels.
+            TESS_EVALUATION, //!< Evaluate generated vertices within tessellated patches.
+            GEOMETRY,        //!< Process input primitives and optionally emit new primitives.
+            FRAGMENT         //!< Shade rasterized fragments and produce framebuffer outputs.
         };
 
         //! GLSL source indexed by stage, with at most one source per stage.
@@ -109,8 +107,8 @@ namespace glow
         //!
         //! @{
         void set_uniform(const std::string& id, const bool value);
-        void set_uniform(const std::string& id, const GLint value);
-        void set_uniform(const std::string& id, const GLuint value);
+        void set_uniform(const std::string& id, const int value);
+        void set_uniform(const std::string& id, const unsigned int value);
         void set_uniform(const std::string& id, const float value);
         void set_uniform(const std::string& id, const double value);
 
@@ -157,7 +155,7 @@ namespace glow
         //!
         //! Does not change the currently bound program or bind a texture.
         //! Missing or inactive samplers are ignored.
-        void set_sampler(const std::string& id, const GLuint unit);
+        void set_sampler(const std::string& id, const unsigned int unit);
 
         //! Look up a uniform location; the shader does not need to be bound.
         //!
@@ -173,7 +171,7 @@ namespace glow
         void release();
 
     private:
-        GLuint handle = 0u;
+        unsigned int handle = 0u;
 
         std::map<std::string, int> uniform_locations;
         std::map<std::string, int> attribute_locations;

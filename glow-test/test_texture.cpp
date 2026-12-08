@@ -21,6 +21,7 @@
 
 #include <glow/Context.h>
 
+#include <glad/glad.h>
 #include <array>
 #include <utility>
 #include <gtest/gtest.h>
@@ -30,7 +31,7 @@
 TEST(texture, explicit_mipmaps)
 {
     auto window = glow::test::Window();
-    glow::init(reinterpret_cast<GLADloadproc>(SDL_GL_GetProcAddress));
+    glow::init(reinterpret_cast<glow::FunctionResolver>(SDL_GL_GetProcAddress));
     const auto base = std::array{glm::u8vec4(255, 0, 0, 255), glm::u8vec4(255, 0, 0, 255)};
     const auto detail = glm::u8vec4(0, 0, 255, 255);
     auto texture = glow::Texture({
@@ -53,7 +54,7 @@ TEST(texture, explicit_mipmaps)
 TEST(texture, integer_volume_upload_preserves_values)
 {
     auto window = glow::test::Window();
-    glow::init(reinterpret_cast<GLADloadproc>(SDL_GL_GetProcAddress));
+    glow::init(reinterpret_cast<glow::FunctionResolver>(SDL_GL_GetProcAddress));
     const auto voxels = std::array<GLuint, 4>{0, 256, 65536, 1000000};
 
     auto texture = glow::Texture({
@@ -72,7 +73,7 @@ TEST(texture, integer_volume_upload_preserves_values)
 TEST(texture, move_ownership)
 {
     auto window = glow::test::Window();
-    glow::init(reinterpret_cast<GLADloadproc>(SDL_GL_GetProcAddress));
+    glow::init(reinterpret_cast<glow::FunctionResolver>(SDL_GL_GetProcAddress));
     const auto pixel = glm::u8vec4(0, 128, 255, 255);
     auto original_handle = GLuint{};
     {

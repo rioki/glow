@@ -21,6 +21,7 @@
 
 #include <glow/Context.h>
 
+#include <glad/glad.h>
 #include <cmath>
 #include <numbers>
 #include <glm/gtc/matrix_transform.hpp>
@@ -443,7 +444,7 @@ TEST(pbr, garden_materials)
     const auto panorama = Image(get_test_input() / "chinese_garden_1k.exr");
 
     auto window  = Window({960, 720});
-    auto context = Context({.resolver = reinterpret_cast<GLADloadproc>(SDL_GL_GetProcAddress)});
+    auto context = Context({.resolver = reinterpret_cast<glow::FunctionResolver>(SDL_GL_GetProcAddress)});
     const auto resolution = window.get_resolution();
     auto scene = pbr::GardenScene(context, panorama, resolution);
 

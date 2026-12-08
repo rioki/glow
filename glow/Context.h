@@ -28,7 +28,6 @@
 
 #include <glm/glm.hpp>
 
-#include <glad/glad.h>
 #include "Shader.h"
 #include "VertexBuffer.h"
 #include "Texture.h"
@@ -38,11 +37,18 @@
 
 namespace glow
 {
-    //! Load OpenGL entry points for an already-current native context.
+    //! Resolve an OpenGL function name to its address, or nullptr if unavailable.
+    using FunctionResolver = void* (*)(const char*);
+
+    //! Initialize Glow's own OpenGL function loader for an already-current native context.
     //! Does not create a context, change render state, or install debug callbacks.
     //! Call before using wrappers directly without constructing Context.
+    //! This does not guarantee initialization of the application's loader.
+    //! Applications making direct OpenGL calls must initialize their own loader,
+    //! which may be independent of Glow's and use the same native context.
+    //! Initializing the application's loader does not initialize Glow's loader.
     //! @throws std::runtime_error if OpenGL entry points cannot be loaded
-    GLOW_API void init(GLADloadproc resolver);
+    GLOW_API void init(FunctionResolver resolver);
 
     //! Render passes, draw state, and resource creation for a native OpenGL context.
     //!
@@ -62,8 +68,8 @@ namespace glow
         //! Function loading and pass debug annotations.
         struct Specs
         {
-            GLADloadproc resolver     = nullptr; //!< Loader for the current native context's OpenGL entry points.
-            bool         debug_groups = false;   //!< Label render passes with OpenGL debug groups using Pass::id.
+            FunctionResolver resolver     = nullptr; //!< Resolver for the current native context's OpenGL entry points.
+            bool             debug_groups = false;   //!< Label render passes with OpenGL debug groups using Pass::id.
         };
 
         //! A framebuffer-pixel rectangle with a lower-left origin.
@@ -80,88 +86,88 @@ namespace glow
         {
             std::optional<glm::vec4> color   = std::nullopt; //!< RGBA clear value for all active color buffers.
             std::optional<float>     depth   = std::nullopt; //!< Depth clear value, clamped to [0, 1].
-            std::optional<GLint>     stencil = std::nullopt; //!< Stencil clear value, limited to the buffer's bit depth.
+            std::optional<int>       stencil = std::nullopt; //!< Stencil clear value, limited to the buffer's bit depth.
         };
 
         //! Depth/stencil comparison of an incoming value against the stored buffer value.
         //! Depth compares fragment depth; stencil compares the reference, with both operands read-masked.
-        enum class CompareFunc : GLenum
+        enum class CompareFunc
         {
-            NEVER         = GL_NEVER,    //!< Always fail.
-            LESS          = GL_LESS,     //!< Incoming < stored.
-            EQUAL         = GL_EQUAL,    //!< Incoming == stored.
-            LESS_EQUAL    = GL_LEQUAL,   //!< Incoming <= stored.
-            GREATER       = GL_GREATER,  //!< Incoming > stored.
-            NOT_EQUAL     = GL_NOTEQUAL, //!< Incoming != stored.
-            GREATER_EQUAL = GL_GEQUAL,   //!< Incoming >= stored.
-            ALWAYS        = GL_ALWAYS   //!< Always pass.
+            NEVER,         //!< Always fail.
+            LESS,          //!< Incoming < stored.
+            EQUAL,         //!< Incoming == stored.
+            LESS_EQUAL,    //!< Incoming <= stored.
+            GREATER,       //!< Incoming > stored.
+            NOT_EQUAL,     //!< Incoming != stored.
+            GREATER_EQUAL, //!< Incoming >= stored.
+            ALWAYS         //!< Always pass.
         };
 
         //! Multiplier for source (fragment) or destination (framebuffer) blend contributions.
-        enum class BlendFactor : GLenum
+        enum class BlendFactor
         {
-            ZERO                     = GL_ZERO,                     //!< Discard the contribution.
-            ONE                      = GL_ONE,                      //!< Keep the contribution unscaled.
-            SRC_COLOR                = GL_SRC_COLOR,                //!< Source color components.
-            ONE_MINUS_SRC_COLOR      = GL_ONE_MINUS_SRC_COLOR,      //!< One minus source color components.
-            DST_COLOR                = GL_DST_COLOR,                //!< Destination color components.
-            ONE_MINUS_DST_COLOR      = GL_ONE_MINUS_DST_COLOR,      //!< One minus destination color components.
-            SRC_ALPHA                = GL_SRC_ALPHA,                //!< Source alpha for every component.
-            ONE_MINUS_SRC_ALPHA      = GL_ONE_MINUS_SRC_ALPHA,      //!< One minus source alpha.
-            DST_ALPHA                = GL_DST_ALPHA,                //!< Destination alpha for every component.
-            ONE_MINUS_DST_ALPHA      = GL_ONE_MINUS_DST_ALPHA,      //!< One minus destination alpha.
-            CONSTANT_COLOR           = GL_CONSTANT_COLOR,           //!< BlendState::constant components.
-            ONE_MINUS_CONSTANT_COLOR = GL_ONE_MINUS_CONSTANT_COLOR, //!< One minus BlendState::constant components.
-            CONSTANT_ALPHA           = GL_CONSTANT_ALPHA,           //!< BlendState::constant alpha for every component.
-            ONE_MINUS_CONSTANT_ALPHA = GL_ONE_MINUS_CONSTANT_ALPHA, //!< One minus BlendState::constant alpha.
-            SRC_ALPHA_SATURATE       = GL_SRC_ALPHA_SATURATE         //!< min(source alpha, 1 - destination alpha) for RGB; alpha factor is one.
+            ZERO,                     //!< Discard the contribution.
+            ONE,                      //!< Keep the contribution unscaled.
+            SRC_COLOR,                //!< Source color components.
+            ONE_MINUS_SRC_COLOR,      //!< One minus source color components.
+            DST_COLOR,                //!< Destination color components.
+            ONE_MINUS_DST_COLOR,      //!< One minus destination color components.
+            SRC_ALPHA,                //!< Source alpha for every component.
+            ONE_MINUS_SRC_ALPHA,      //!< One minus source alpha.
+            DST_ALPHA,                //!< Destination alpha for every component.
+            ONE_MINUS_DST_ALPHA,      //!< One minus destination alpha.
+            CONSTANT_COLOR,           //!< BlendState::constant components.
+            ONE_MINUS_CONSTANT_COLOR, //!< One minus BlendState::constant components.
+            CONSTANT_ALPHA,           //!< BlendState::constant alpha for every component.
+            ONE_MINUS_CONSTANT_ALPHA, //!< One minus BlendState::constant alpha.
+            SRC_ALPHA_SATURATE        //!< min(source alpha, 1 - destination alpha) for RGB; alpha factor is one.
         };
 
         //! Combine the weighted source and destination contributions independently per component.
-        enum class BlendEquation : GLenum
+        enum class BlendEquation
         {
-            ADD              = GL_FUNC_ADD,              //!< Source + destination.
-            SUBTRACT         = GL_FUNC_SUBTRACT,         //!< Source - destination.
-            REVERSE_SUBTRACT = GL_FUNC_REVERSE_SUBTRACT, //!< Destination - source.
-            MIN              = GL_MIN,                  //!< Component-wise minimum; ignores blend factors.
-            MAX              = GL_MAX                   //!< Component-wise maximum; ignores blend factors.
+            ADD,              //!< Source + destination.
+            SUBTRACT,         //!< Source - destination.
+            REVERSE_SUBTRACT, //!< Destination - source.
+            MIN,              //!< Component-wise minimum; ignores blend factors.
+            MAX               //!< Component-wise maximum; ignores blend factors.
         };
 
         //! Polygon faces discarded during rasterization, classified using FrontFace.
-        enum class CullMode : GLenum
+        enum class CullMode
         {
-            NONE           = GL_NONE,          //!< Keep both front and back faces.
-            FRONT          = GL_FRONT,         //!< Discard front faces.
-            BACK           = GL_BACK,          //!< Discard back faces.
-            FRONT_AND_BACK = GL_FRONT_AND_BACK //!< Discard all polygon faces; points and lines are unaffected.
+            NONE,          //!< Keep both front and back faces.
+            FRONT,         //!< Discard front faces.
+            BACK,          //!< Discard back faces.
+            FRONT_AND_BACK //!< Discard all polygon faces; points and lines are unaffected.
         };
 
         //! Vertex winding that identifies a front-facing polygon in window coordinates.
-        enum class FrontFace : GLenum
+        enum class FrontFace
         {
-            CLOCKWISE         = GL_CW, //!< Clockwise winding is front-facing.
-            COUNTER_CLOCKWISE = GL_CCW //!< Counter-clockwise winding is front-facing.
+            CLOCKWISE,        //!< Clockwise winding is front-facing.
+            COUNTER_CLOCKWISE //!< Counter-clockwise winding is front-facing.
         };
 
         //! Rasterization mode for both front- and back-facing polygons.
-        enum class PolygonMode : GLenum
+        enum class PolygonMode
         {
-            POINT = GL_POINT, //!< Draw polygon vertices as points.
-            LINE  = GL_LINE,  //!< Draw polygon boundaries as lines.
-            FILL  = GL_FILL   //!< Fill polygon interiors.
+            POINT, //!< Draw polygon vertices as points.
+            LINE,  //!< Draw polygon boundaries as lines.
+            FILL   //!< Fill polygon interiors.
         };
 
         //! Operation on a stored stencil value; results are restricted by the face's write mask.
-        enum class StencilOp : GLenum
+        enum class StencilOp
         {
-            KEEP           = GL_KEEP,      //!< Leave the value unchanged.
-            ZERO           = GL_ZERO,      //!< Set the value to zero.
-            REPLACE        = GL_REPLACE,   //!< Replace with StencilFaceState::reference.
-            INCREMENT      = GL_INCR,      //!< Increment, clamping at the maximum stencil value.
-            DECREMENT      = GL_DECR,      //!< Decrement, clamping at zero.
-            INVERT         = GL_INVERT,    //!< Invert the stencil bits.
-            INCREMENT_WRAP = GL_INCR_WRAP, //!< Increment, wrapping the maximum value to zero.
-            DECREMENT_WRAP = GL_DECR_WRAP  //!< Decrement, wrapping zero to the maximum value.
+            KEEP,           //!< Leave the value unchanged.
+            ZERO,           //!< Set the value to zero.
+            REPLACE,        //!< Replace with StencilFaceState::reference.
+            INCREMENT,      //!< Increment, clamping at the maximum stencil value.
+            DECREMENT,      //!< Decrement, clamping at zero.
+            INVERT,         //!< Invert the stencil bits.
+            INCREMENT_WRAP, //!< Increment, wrapping the maximum value to zero.
+            DECREMENT_WRAP  //!< Decrement, wrapping zero to the maximum value.
         };
 
         //! Depth comparison and writes, configured independently.
@@ -207,13 +213,13 @@ namespace glow
         //! Comparison, masks, and update operations for one polygon face's stencil test.
         struct StencilFaceState
         {
-            CompareFunc compare    = CompareFunc::ALWAYS; //!< Compare masked reference against masked stored stencil.
-            GLint       reference  = 0;                   //!< Comparison/replacement value, clamped to the buffer's range.
-            GLuint      read_mask  = ~GLuint{0};          //!< Bits used from both comparison operands.
-            GLuint      write_mask = ~GLuint{0};          //!< Bits that stencil operations may change.
-            StencilOp   fail       = StencilOp::KEEP;     //!< Operation when stencil testing fails.
-            StencilOp   depth_fail = StencilOp::KEEP;     //!< Operation when stencil passes but depth testing fails.
-            StencilOp   pass       = StencilOp::KEEP;     //!< Operation when both tests pass, or stencil passes with depth testing disabled.
+            CompareFunc  compare    = CompareFunc::ALWAYS; //!< Compare masked reference against masked stored stencil.
+            int          reference  = 0;                   //!< Comparison/replacement value, clamped to the buffer's range.
+            unsigned int read_mask  = ~0u;                 //!< Bits used from both comparison operands.
+            unsigned int write_mask = ~0u;                 //!< Bits that stencil operations may change.
+            StencilOp    fail       = StencilOp::KEEP;     //!< Operation when stencil testing fails.
+            StencilOp    depth_fail = StencilOp::KEEP;     //!< Operation when stencil passes but depth testing fails.
+            StencilOp    pass       = StencilOp::KEEP;     //!< Operation when both tests pass, or stencil passes with depth testing disabled.
 
             bool operator == (const StencilFaceState&) const = default; //!< Compare all per-face stencil settings.
         };
@@ -276,6 +282,10 @@ namespace glow
         };
 
         //! Load OpenGL functions and initialize rendering state in the current context.
+        //! Initializes Glow's own loader, not necessarily the application's loader.
+        //! Applications may mix Glow with direct OpenGL calls on the same native
+        //! context using an independent loader, which they must initialize themselves.
+        //! Initializing that loader alone does not initialize Glow's loader.
         //! Retains the viewport and applies default render state, scissor,
         //! depth-range, and framebuffer-sRGB settings.
         //! @throws std::runtime_error if OpenGL functions cannot be loaded

@@ -21,6 +21,8 @@
 
 #include "Texture.h"
 
+#include <glad/glad.h>
+
 #include <algorithm>
 #include <bit>
 #include <cassert>
@@ -28,6 +30,114 @@
 
 namespace glow
 {
+    static GLenum togl(Texture::Type value)
+    {
+        using enum Texture::Type;
+        switch (value)
+        {
+        case TEXTURE1D: return GL_TEXTURE_1D;
+        case TEXTURE2D: return GL_TEXTURE_2D;
+        case TEXTURE3D: return GL_TEXTURE_3D;
+        case CUBE_MAP:  return GL_TEXTURE_CUBE_MAP;
+        }
+        std::unreachable();
+    }
+
+    static GLenum togl(Texture::Format value)
+    {
+        using enum Texture::Format;
+        switch (value)
+        {
+        case R8:                 return GL_R8;
+        case R8_SNORM:           return GL_R8_SNORM;
+        case R16:                return GL_R16;
+        case R16_SNORM:          return GL_R16_SNORM;
+        case RG8:                return GL_RG8;
+        case RG8_SNORM:          return GL_RG8_SNORM;
+        case RG16:               return GL_RG16;
+        case RG16_SNORM:         return GL_RG16_SNORM;
+        case RGB8:               return GL_RGB8;
+        case RGB8_SNORM:         return GL_RGB8_SNORM;
+        case RGB16:              return GL_RGB16;
+        case RGB16_SNORM:        return GL_RGB16_SNORM;
+        case RGBA8:              return GL_RGBA8;
+        case RGBA8_SNORM:        return GL_RGBA8_SNORM;
+        case RGBA16:             return GL_RGBA16;
+        case RGBA16_SNORM:       return GL_RGBA16_SNORM;
+        case RGB10_A2:           return GL_RGB10_A2;
+        case RGB10_A2UI:         return GL_RGB10_A2UI;
+        case SRGB8:              return GL_SRGB8;
+        case SRGB8_ALPHA8:       return GL_SRGB8_ALPHA8;
+        case R16F:               return GL_R16F;
+        case RG16F:              return GL_RG16F;
+        case RGB16F:             return GL_RGB16F;
+        case RGBA16F:            return GL_RGBA16F;
+        case R32F:               return GL_R32F;
+        case RG32F:              return GL_RG32F;
+        case RGB32F:             return GL_RGB32F;
+        case RGBA32F:            return GL_RGBA32F;
+        case R11F_G11F_B10F:     return GL_R11F_G11F_B10F;
+        case RGB9_E5:            return GL_RGB9_E5;
+        case R8I:                return GL_R8I;
+        case R8UI:               return GL_R8UI;
+        case R16I:               return GL_R16I;
+        case R16UI:              return GL_R16UI;
+        case R32I:               return GL_R32I;
+        case R32UI:              return GL_R32UI;
+        case RG8I:               return GL_RG8I;
+        case RG8UI:              return GL_RG8UI;
+        case RG16I:              return GL_RG16I;
+        case RG16UI:             return GL_RG16UI;
+        case RG32I:              return GL_RG32I;
+        case RG32UI:             return GL_RG32UI;
+        case RGB8I:              return GL_RGB8I;
+        case RGB8UI:             return GL_RGB8UI;
+        case RGB16I:             return GL_RGB16I;
+        case RGB16UI:            return GL_RGB16UI;
+        case RGB32I:             return GL_RGB32I;
+        case RGB32UI:            return GL_RGB32UI;
+        case RGBA8I:             return GL_RGBA8I;
+        case RGBA8UI:            return GL_RGBA8UI;
+        case RGBA16I:            return GL_RGBA16I;
+        case RGBA16UI:           return GL_RGBA16UI;
+        case RGBA32I:            return GL_RGBA32I;
+        case RGBA32UI:           return GL_RGBA32UI;
+        case DEPTH_COMPONENT16:  return GL_DEPTH_COMPONENT16;
+        case DEPTH_COMPONENT24:  return GL_DEPTH_COMPONENT24;
+        case DEPTH_COMPONENT32F: return GL_DEPTH_COMPONENT32F;
+        case DEPTH24_STENCIL8:   return GL_DEPTH24_STENCIL8;
+        case DEPTH32F_STENCIL8:  return GL_DEPTH32F_STENCIL8;
+        case STENCIL_INDEX8:     return GL_STENCIL_INDEX8;
+        }
+        std::unreachable();
+    }
+
+    static GLenum togl(Texture::Wrap value)
+    {
+        using enum Texture::Wrap;
+        switch (value)
+        {
+        case CLAMP:  return GL_CLAMP_TO_EDGE;
+        case REPEAT: return GL_REPEAT;
+        }
+        std::unreachable();
+    }
+
+    static GLint togl(Texture::CubeFace face)
+    {
+        using enum Texture::CubeFace;
+        switch (face)
+        {
+        case XPOS: return 0;
+        case XNEG: return 1;
+        case YPOS: return 2;
+        case YNEG: return 3;
+        case ZPOS: return 4;
+        case ZNEG: return 5;
+        }
+        std::unreachable();
+    }
+
     std::pair<GLint, GLint> texture_filters(Texture::Filter filter)
     {
         using enum Texture::Filter;
@@ -224,19 +334,19 @@ namespace glow
             explicit_mipmaps |= image.level > 0;
         }
 
-        glCreateTextures(std::to_underlying(type), 1, &glid);
+        glCreateTextures(togl(type), 1, &glid);
 
         switch (type)
         {
         case Type::TEXTURE1D:
-            glTextureStorage1D(glid, levels, std::to_underlying(format), size.x);
+            glTextureStorage1D(glid, levels, togl(format), size.x);
             break;
         case Type::TEXTURE2D:
         case Type::CUBE_MAP:
-            glTextureStorage2D(glid, levels, std::to_underlying(format), size.x, size.y);
+            glTextureStorage2D(glid, levels, togl(format), size.x, size.y);
             break;
         case Type::TEXTURE3D:
-            glTextureStorage3D(glid, levels, std::to_underlying(format),
+            glTextureStorage3D(glid, levels, togl(format),
                                size.x, size.y, size.z);
             break;
         default:
@@ -256,9 +366,9 @@ namespace glow
         glTextureParameteri(glid, GL_TEXTURE_MIN_FILTER, min_filter);
         glTextureParameteri(glid, GL_TEXTURE_MAG_FILTER, mag_filter);
 
-        glTextureParameteri(glid, GL_TEXTURE_WRAP_S, std::to_underlying(specs.wrap));
-        glTextureParameteri(glid, GL_TEXTURE_WRAP_T, std::to_underlying(specs.wrap));
-        glTextureParameteri(glid, GL_TEXTURE_WRAP_R, std::to_underlying(specs.wrap));
+        glTextureParameteri(glid, GL_TEXTURE_WRAP_S, togl(specs.wrap));
+        glTextureParameteri(glid, GL_TEXTURE_WRAP_T, togl(specs.wrap));
+        glTextureParameteri(glid, GL_TEXTURE_WRAP_R, togl(specs.wrap));
         glTextureParameterf(glid, GL_TEXTURE_MAX_ANISOTROPY, specs.anisotropy);
 
         if (specs.pixels != nullptr)
@@ -349,7 +459,7 @@ namespace glow
             break;
         case Type::CUBE_MAP:
         {
-            const auto first_face = upload.face ? std::to_underlying(*upload.face) : 0;
+            const auto first_face = upload.face ? togl(*upload.face) : 0;
             const auto face_count = upload.face ? 1 : 6;
             glTextureSubImage3D(glid, upload.level, 0, 0, first_face, extent.x, extent.y, face_count, pixel_format, pixel_type, upload.pixels);
             break;

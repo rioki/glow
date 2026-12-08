@@ -52,8 +52,8 @@ namespace glow::test
             throw std::runtime_error(SDL_GetError());
         }
 
-        // With static GLAD on Windows, the executable and glow.dll have
-        // separate function tables. Load ours for direct OpenGL calls.
+        // Initialize the test application's loader for direct OpenGL calls.
+        // Glow initializes its own loader independently.
         if (!gladLoadGLLoader(reinterpret_cast<GLADloadproc>(SDL_GL_GetProcAddress)))
         {
             SDL_GL_DestroyContext(context);

@@ -22,6 +22,7 @@
 #include <glow/Context.h>
 #include <glow/trace.h>
 
+#include <glad/glad.h>
 #include <latch>
 #include <stdexcept>
 #include <string>
@@ -143,7 +144,7 @@ TEST(trace, shader_compile_failure)
 {
     auto capture = TraceCapture();
     auto window = glow::test::Window();
-    glow::init(reinterpret_cast<GLADloadproc>(SDL_GL_GetProcAddress));
+    glow::init(reinterpret_cast<glow::FunctionResolver>(SDL_GL_GetProcAddress));
     using enum glow::Shader::Type;
 
     const auto invalid = glow::Shader::Code{{VERTEX, "#version 460 core\nvoid main() { invalid_glsl; }\n"}};
@@ -156,7 +157,7 @@ TEST(trace, shader_link_failure)
 {
     auto capture = TraceCapture();
     auto window = glow::test::Window();
-    glow::init(reinterpret_cast<GLADloadproc>(SDL_GL_GetProcAddress));
+    glow::init(reinterpret_cast<glow::FunctionResolver>(SDL_GL_GetProcAddress));
     using enum glow::Shader::Type;
 
     const auto mismatched = glow::Shader::Code{
@@ -172,7 +173,7 @@ TEST(trace, opengl_diagnostics)
 {
     auto capture = TraceCapture();
     auto window = glow::test::Window();
-    auto context = glow::Context({.resolver = reinterpret_cast<GLADloadproc>(SDL_GL_GetProcAddress)});
+    auto context = glow::Context({.resolver = reinterpret_cast<glow::FunctionResolver>(SDL_GL_GetProcAddress)});
     glEnable(GL_DEBUG_OUTPUT_SYNCHRONOUS);
     glDebugMessageControl(GL_DEBUG_SOURCE_APPLICATION, GL_DEBUG_TYPE_OTHER, GL_DONT_CARE, 0, nullptr, GL_TRUE);
 

@@ -20,7 +20,6 @@ set(GLOW_HEADERS
     glow/Texture.h
     glow/trace.h
     glow/VertexBuffer.h
-    glow/opengl.h
 )
 
 add_library(glow
@@ -46,7 +45,7 @@ target_include_directories(glow PUBLIC
     $<INSTALL_INTERFACE:include>
 )
 target_compile_definitions(glow PRIVATE GLOW_BUILD)
-target_link_libraries(glow PUBLIC glm::glm glad::glad)
+target_link_libraries(glow PUBLIC glm::glm PRIVATE glad::glad)
 set_target_properties(glow PROPERTIES PUBLIC_HEADER "${GLOW_HEADERS}")
 
 # glow test
@@ -56,10 +55,28 @@ if(BUILD_TESTING)
     find_package(freeimage CONFIG REQUIRED)
     include(GoogleTest)
 
+    # Compile each public header independently. Poison loader headers so these
+    # checks cannot accidentally succeed through GLAD's include directory.
+    set(GLOW_HEADER_CHECK_DIR "${CMAKE_CURRENT_BINARY_DIR}/header-check")
+    file(MAKE_DIRECTORY "${GLOW_HEADER_CHECK_DIR}/glad")
+    file(WRITE "${GLOW_HEADER_CHECK_DIR}/glad/glad.h" "#error Public headers must not include GLAD\n")
+    file(WRITE "${GLOW_HEADER_CHECK_DIR}/glad/gl.h" "#error Public headers must not include GLAD\n")
+    set(GLOW_HEADER_CHECK_SOURCES)
+    foreach(header IN LISTS GLOW_HEADERS)
+        get_filename_component(name "${header}" NAME_WE)
+        set(source "${GLOW_HEADER_CHECK_DIR}/${name}.cpp")
+        file(WRITE "${source}" "#include <glow/${name}.h>\n")
+        list(APPEND GLOW_HEADER_CHECK_SOURCES "${source}")
+    endforeach()
+    add_library(glow-header-check OBJECT ${GLOW_HEADER_CHECK_SOURCES})
+    target_include_directories(glow-header-check BEFORE PRIVATE "${GLOW_HEADER_CHECK_DIR}")
+    target_link_libraries(glow-header-check PRIVATE glow::glow)
+
     add_executable(glow-test
         glow-test/Window.cpp
         glow-test/Image.cpp
         glow-test/test_context.cpp
+        glow-test/test_loader.cpp
         glow-test/test_pbr.cpp
         glow-test/test_shader.cpp
         glow-test/test_texture.cpp

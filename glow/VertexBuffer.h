@@ -22,6 +22,7 @@
 #pragma once
 #include <glow/config.h>
 
+#include <cstddef>
 #include <cstdint>
 #include <map>
 #include <string>
@@ -30,7 +31,6 @@
 #include <glm/glm.hpp>
 #include <glm/gtc/type_ptr.hpp>
 
-#include "opengl.h"
 #include "Shader.h"
 
 namespace glow
@@ -214,17 +214,17 @@ namespace glow
         {
         public:
             BufferStorage() = default;
-            BufferStorage(GLsizeiptr size, const void* data);
+            BufferStorage(std::ptrdiff_t size, const void* data);
             ~BufferStorage();
 
             BufferStorage(BufferStorage&& other) noexcept;
             BufferStorage& operator = (BufferStorage&& other) noexcept;
 
-            GLuint get_handle() const noexcept;
+            unsigned int get_handle() const noexcept;
             void release() noexcept;
 
         private:
-            GLuint handle = 0;
+            unsigned int handle = 0;
 
             BufferStorage(const BufferStorage&) = delete;
             BufferStorage& operator = (const BufferStorage&) = delete;
@@ -234,14 +234,14 @@ namespace glow
         {
             BufferInfo(const std::string& name, const AttributeData& data);
 
-            void bind(GLuint vao, Shader& shader, std::vector<GLuint>& enabled) const;
+            void bind(unsigned int vao, Shader& shader, std::vector<unsigned int>& enabled) const;
 
             BufferStorage storage;
             std::string   attribute;
-            GLenum        type          = GL_FLOAT;
-            GLint         components    = 1;
-            GLsizei       stride        = 0;
-            GLuint        columns       = 1;
+            unsigned int  type          = 0; // Assigned from the attribute storage type.
+            int           components    = 1;
+            int           stride        = 0;
+            unsigned int  columns       = 1;
             std::size_t   column_stride = 0;
             Conversion    conversion    = Conversion::INTEGER;
         };
@@ -250,18 +250,18 @@ namespace glow
         {
             IndexInfo(const IndexData& data);
 
-            void draw(GLuint vao) const;
+            void draw(unsigned int vao) const;
 
             BufferStorage storage;
-            GLenum        topology = GL_TRIANGLES;
-            GLenum        type     = GL_UNSIGNED_INT;
-            GLsizei       count    = 0;
+            unsigned int  topology = 0; // Assigned from the index data.
+            unsigned int  type     = 0;
+            int           count    = 0;
         };
 
-        GLuint                  vao = 0;
+        unsigned int            vao = 0;
         std::vector<BufferInfo> buffers;
         std::vector<IndexInfo>  indexes;
-        std::vector<GLuint>     enabled_attributes;
+        std::vector<unsigned int> enabled_attributes;
 
         VertexBuffer(const VertexBuffer&) = delete;
         VertexBuffer& operator = (const VertexBuffer&) = delete;

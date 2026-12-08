@@ -21,6 +21,8 @@
 
 #include "VertexBuffer.h"
 
+#include <glad/glad.h>
+
 #include <cassert>
 #include <type_traits>
 #include <utility>
@@ -95,7 +97,7 @@ namespace glow
         }
     }
 
-    GLenum topology(VertexBuffer::FaceType type)
+    static GLenum togl(VertexBuffer::FaceType type)
     {
         using enum VertexBuffer::FaceType;
         switch (type)
@@ -114,15 +116,14 @@ namespace glow
             return GL_TRIANGLE_STRIP;
         case TRIANGLE_FAN:
             return GL_TRIANGLE_FAN;
-        default:
-            std::unreachable();
         }
+        std::unreachable();
     }
 
     template <typename T>
-    GLsizeiptr byte_size(const std::vector<T>& values)
+    std::ptrdiff_t byte_size(const std::vector<T>& values)
     {
-        return static_cast<GLsizeiptr>(values.size() * sizeof(T));
+        return static_cast<std::ptrdiff_t>(values.size() * sizeof(T));
     }
 
     template <typename Visitor>
@@ -132,7 +133,7 @@ namespace glow
             using T = std::decay_t<decltype(values)>;
             if constexpr (std::is_same_v<T, VertexBuffer::ExplicitIndexData>)
             {
-                const auto mode = topology(values.type);
+                const auto mode = togl(values.type);
                 std::visit([&](const auto& flat) { visitor(mode, flat); }, values.values);
             }
             else if constexpr (std::is_same_v<typename T::value_type, std::uint32_t>)
@@ -148,7 +149,7 @@ namespace glow
         }, data);
     }
 
-    VertexBuffer::BufferStorage::BufferStorage(GLsizeiptr size, const void* data)
+    VertexBuffer::BufferStorage::BufferStorage(std::ptrdiff_t size, const void* data)
     {
         glCreateBuffers(1, &handle);
         glNamedBufferData(handle, size, data, GL_STATIC_DRAW);
