@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 4.2)
-project(glow VERSION 0.3.1 LANGUAGES CXX)
+project(glow VERSION 0.3.2 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)

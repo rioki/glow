@@ -1,6 +1,6 @@
 {
     "name": "glow",
-    "version": "0.3.1",
+    "version": "0.3.2",
     "license": "MIT",
     "supports": "!osx",
     "builtin-baseline": "ed403b337098c6dab8fbdf4dfdba9ec89612eb27",
