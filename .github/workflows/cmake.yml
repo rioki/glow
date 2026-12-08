@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        triplet: [x86-windows, x64-windows, x64-linux]
+        triplet: [x86-windows, x64-windows, x64-linux, arm64-linux]
         configuration: [debug, release]
         include:
           - triplet: x86-windows
@@ -24,6 +24,8 @@ jobs:
             system: windows-latest
           - triplet: x64-linux
             system: ubuntu-24.04
+          - triplet: arm64-linux
+            system: ubuntu-24.04-arm
     runs-on: ${{ matrix.system }}
     env:
       VCPKG_DEFAULT_TRIPLET: ${{ matrix.triplet }}
@@ -69,6 +71,8 @@ jobs:
       env:
         TOKEN: ${{ secrets.VCPKG_TOKEN }}
       run: |
+        unset VCPKG_FORCE_SYSTEM_BINARIES
+        ./vcpkg/vcpkg fetch nuget --debug
         nuget=$(./vcpkg/vcpkg fetch nuget | tail -n 1)
 
         mono "$nuget" sources add \
@@ -80,8 +84,17 @@ jobs:
 
         mono "$nuget" setapikey "$TOKEN" -Source "$FEED_URL"
 
-    - name: Build
+    - name: Build (Windows)
+      if: runner.os == 'Windows'
       uses: lukka/run-cmake@v10
       with:
         configurePreset: ${{ matrix.configuration }}
         buildPreset: ${{ matrix.configuration }}
+
+    - name: Build (Linux)
+      if: runner.os == 'Linux'
+      shell: bash
+      run: |
+        unset VCPKG_FORCE_SYSTEM_BINARIES
+        cmake --preset ${{ matrix.configuration }}
+        cmake --build --preset ${{ matrix.configuration }}
