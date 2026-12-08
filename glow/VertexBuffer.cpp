@@ -121,9 +121,9 @@ namespace glow
     }
 
     template <typename T>
-    GLsizeiptr byte_size(const std::vector<T>& values)
+    std::ptrdiff_t byte_size(const std::vector<T>& values)
     {
-        return static_cast<GLsizeiptr>(values.size() * sizeof(T));
+        return static_cast<std::ptrdiff_t>(values.size() * sizeof(T));
     }
 
     template <typename Visitor>
@@ -149,7 +149,7 @@ namespace glow
         }, data);
     }
 
-    VertexBuffer::BufferStorage::BufferStorage(GLsizeiptr size, const void* data)
+    VertexBuffer::BufferStorage::BufferStorage(std::ptrdiff_t size, const void* data)
     {
         glCreateBuffers(1, &handle);
         glNamedBufferData(handle, size, data, GL_STATIC_DRAW);
