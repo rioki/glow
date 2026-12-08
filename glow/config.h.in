@@ -22,7 +22,9 @@
 #pragma once
 
 //! Glow version string.
-#define GLOW_VERSION "0.3.1"
+#define GLOW_VERSION "@PROJECT_VERSION@"
+
+#cmakedefine GLOW_STATIC
 
 #if defined(GLOW_STATIC)
     #define GLOW_API

@@ -20,7 +20,7 @@
 // THE SOFTWARE.
 
 #pragma once
-#include "config.h"
+#include <glow/config.h>
 
 #include <optional>
 #include <string_view>

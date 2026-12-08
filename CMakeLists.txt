@@ -13,7 +13,7 @@ include(CTest)
 
 # glow library
 set(GLOW_HEADERS
-    glow/config.h
+    "${CMAKE_CURRENT_BINARY_DIR}/glow/config.h"
     glow/Context.h
     glow/FrameBuffer.h
     glow/Shader.h
@@ -32,16 +32,20 @@ add_library(glow
     glow/Context.cpp
 )
 add_library(glow::glow ALIAS glow)
+get_target_property(GLOW_LIBRARY_TYPE glow TYPE)
+set(GLOW_STATIC OFF)
+if(GLOW_LIBRARY_TYPE STREQUAL "STATIC_LIBRARY")
+    set(GLOW_STATIC ON)
+endif()
+configure_file(glow/config.h.in glow/config.h @ONLY)
+
 target_compile_features(glow PUBLIC cxx_std_23)
 target_include_directories(glow PUBLIC
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_BINARY_DIR}>
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}>
     $<INSTALL_INTERFACE:include>
 )
 target_compile_definitions(glow PRIVATE GLOW_BUILD)
-get_target_property(GLOW_LIBRARY_TYPE glow TYPE)
-if(GLOW_LIBRARY_TYPE STREQUAL "STATIC_LIBRARY")
-    target_compile_definitions(glow PUBLIC GLOW_STATIC)
-endif()
 target_link_libraries(glow PUBLIC glm::glm glad::glad)
 set_target_properties(glow PROPERTIES PUBLIC_HEADER "${GLOW_HEADERS}")
 
